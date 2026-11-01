@@ -428,6 +428,7 @@ export function FilterBar() {
   const negateSelectFilter = useAppStore((s) => s.negateSelectFilter);
   const setRangeOp = useAppStore((s) => s.setRangeOp);
   const galleryLayout = useAppStore((s) => s.galleryLayout);
+  const viewMode = useAppStore((s) => s.viewMode);
   const setGalleryLayout = useAppStore((s) => s.setGalleryLayout);
   const total = useAppStore((s) => s.entries.length);
   const visible = useVisibleEntries().length;
@@ -571,7 +572,7 @@ export function FilterBar() {
 
       <SortChip scope={scope} sort={query.sort} />
 
-      {currentView?.zoomable === true && <ZoomBar />}
+      {currentView?.zoomable === true && viewMode === "gallery" && <ZoomBar />}
       </div>
     </div>
   );

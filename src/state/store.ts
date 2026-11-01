@@ -484,7 +484,9 @@ export const useAppStore = create<AppState & AppActions>()((set, get) => ({
   setRightbarWidth: (px) => set({ rightbarWidth: Math.min(480, Math.max(220, Math.round(px))) }),
 
   // Held: the darkroom collapses pairs and the grid does not, so the list is a different length on either side.
-  setGalleryLayout: (layout) => set((s) => withSelectionHeld(s, { galleryLayout: layout })),
+  // Picking a view is the explicit way out of the photo viewer.
+  setGalleryLayout: (layout) =>
+    set((s) => withSelectionHeld(s, { galleryLayout: layout, viewMode: "gallery" })),
 
 
 

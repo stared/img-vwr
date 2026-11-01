@@ -122,7 +122,7 @@ function App() {
               <span>Press <kbd>⌘K</kbd> for every command.</span>
             </section>
           )}
-          {viewMode === "gallery" && <FilterBar />}
+          <FilterBar />
           {status === "loading" && count === 0 && <p className="hint">Loading…</p>}
           {status === "error" && <p className="error">{error}</p>}
           {status === "loaded" && count === 0 && <p className="hint">No images found.</p>}
