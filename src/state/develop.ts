@@ -235,6 +235,21 @@ let currentEdge = 1600;
 /** Matches what the backend holds open alongside the current image; warming more would evict what is about to be needed. */
 const WARM_LIMIT = 2;
 
+/** Sharpest point per photograph and settings: measured while warming neighbours, kept for going back. */
+const focusCache = new Map<string, { settings: string; at: Promise<{ x: number; y: number }> }>();
+
+function focusOf(path: string, settings: DevelopSettings): Promise<{ x: number; y: number }> {
+  const key = JSON.stringify(settings);
+  const hit = focusCache.get(path);
+  if (hit?.settings === key) return hit.at;
+  const at = api.developFocusPoint(path, settings).then(
+    ([x, y]) => ({ x, y }),
+    () => ({ x: 0.5, y: 0.5 }),
+  );
+  focusCache.set(path, { settings: key, at });
+  return at;
+}
+
 /** One place, so an image installed from the warm cache is in exactly the state a slow open produces. */
 function sessionFor(path: string, info: DevelopState, frame: DevelopFrame | null): Session {
   return {
@@ -323,7 +338,11 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
           }),
           () => null,
         );
-        if (warmed) set({ warm: { ...get().warm, [path]: warmed } });
+        if (warmed) {
+          set({ warm: { ...get().warm, [path]: warmed } });
+          // The scene is open now, so measuring costs only the measurement.
+          await focusOf(path, warmed.info.settings);
+        }
         // A file with no develop plugin must not be retried on every step.
         else wanted = wanted.filter((p) => p !== path);
       }
@@ -644,14 +663,11 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
       const image = displayedSize(session.info, settings.crop);
       set({ session: { ...session, louping: true } });
 
-      // The default aim (sharpest region) is measured once per aim, not per render — a fact about the photograph, not the settings.
+      // The default aim (sharpest region) is a fact about the photograph, measured once — usually already, while it was a neighbour.
       const aim =
         get().loupeAt !== null
           ? Promise.resolve(get().loupeAt as { x: number; y: number })
-          : api.developFocusPoint(path, settings).then(
-              ([x, y]) => ({ x, y }),
-              () => ({ x: 0.5, y: 0.5 }),
-            );
+          : focusOf(path, settings);
 
       void aim
         .then(async (at) => {
