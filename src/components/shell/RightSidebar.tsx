@@ -30,7 +30,8 @@ export function RightSidebar() {
   const all = ordered(allPanels("right"), order);
   const panels = all.filter((p) => p.when());
 
-  if (all.length === 0) return null;
+  // Nothing to inspect (Darkroom, nothing selected): no empty column, which would also have no » to hide it.
+  if (panels.length === 0) return null;
 
   if (!visible) {
     return (
