@@ -93,9 +93,18 @@ export function ImageCanvas() {
   // Prefetch only after this image's own frame settles, and after every frame — resizes drop the warm cache.
   const prefetch = useDevelopStore((s) => s.prefetch);
   const settled = session?.path === entry?.path ? (session?.frame?.token ?? null) : null;
+  // Mostly ahead in the direction of travel, nearest first; one step back comes early.
+  const step = useRef(1);
+  const lastIndex = useRef(index);
+  if (index !== null && lastIndex.current !== null && index !== lastIndex.current) {
+    step.current = index > lastIndex.current ? 1 : -1;
+  }
+  lastIndex.current = index;
   useEffect(() => {
     if (index === null || settled === null) return;
-    const near = [entries[index + 1], entries[index - 1]]
+    const d = step.current;
+    const near = [d, -d, 2 * d, 3 * d, 4 * d, -2 * d]
+      .map((k) => entries[index + k])
       .filter((e) => e !== undefined)
       .map((e) => e.path);
     prefetch(near);

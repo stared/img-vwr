@@ -13,10 +13,12 @@ use serde::Serialize;
 
 use super::export::{self, ExportFormat, ExportJob, ExportPlan, Exported};
 
-const OPEN_SCENES: usize = 3;
+/// The image on screen plus the frontend's WARM_LIMIT neighbours, and one spare; ~100 MB each (the camera JPEG at full size).
+const OPEN_SCENES: usize = 8;
 
 /// Bytes, not slots: a slot count let a loupe drag evict the full preview still on screen.
-const FRAME_BUDGET: usize = 32 * 1024 * 1024;
+/// Sized for the frontend's viewed history (VISITED_KEPT) too, ~1 MB a frame.
+const FRAME_BUDGET: usize = 256 * 1024 * 1024;
 
 /// Kept regardless of the budget, so one enormous frame cannot empty the ring.
 const FRAMES_KEPT: usize = 4;
