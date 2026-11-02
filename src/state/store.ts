@@ -31,7 +31,7 @@ import {
   type Scope,
 } from "./collection";
 import { DEFAULT_OPTIONS, type ExportOptions } from "./export";
-import type { Query, RangeOp, Sort } from "./query";
+import type { Query, RangeOp, SelectValues, Sort } from "./query";
 import { stackKeyOf, type StackLead } from "./stacks";
 import {
   movedSelection,
@@ -55,7 +55,7 @@ import {
   withRangeToggled,
   withSelectAnyToggled,
   withSelectCleared,
-  withSelectRenamed,
+  withSelectValues,
   withSelectToggled,
   withSort,
 } from "./query";
@@ -190,7 +190,7 @@ interface AppActions {
   toggleSelectFilter: (field: string, value: string) => void;
   toggleRangeFilter: (field: string, from: number, to: number, label: string) => void;
   toggleSelectAny: (field: string) => void;
-  renameSelectValue: (field: string, from: string, to: string) => void;
+  setSelectValues: (field: string, values: SelectValues | null) => void;
   clearSelectFilter: (field: string) => void;
   setRangeFilter: (field: string, from: number, to: number, label: string) => void;
   negateSelectFilter: (field: string) => void;
@@ -586,8 +586,8 @@ export const useAppStore = create<AppState & AppActions>()((set, get) => ({
 
   toggleSelectAny: (field) => set(withQuery(get(), withSelectAnyToggled(get().query, field))),
 
-  renameSelectValue: (field, from, to) =>
-    set(withQuery(get(), withSelectRenamed(get().query, field, from, to))),
+  setSelectValues: (field, values) =>
+    set(withQuery(get(), withSelectValues(get().query, field, values))),
 
   clearSelectFilter: (field) => set(withQuery(get(), withSelectCleared(get().query, field))),
 

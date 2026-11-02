@@ -177,6 +177,11 @@ function selectClause(query: Query, field: string) {
   return f?.kind === "select" ? f : undefined;
 }
 
+/** The active clause's values; null without a clause. */
+export function selectValues(query: Query, field: string): SelectValues | null {
+  return selectClause(query, field)?.values ?? null;
+}
+
 export function isPicked(query: Query, field: string, value: string): boolean {
   const values = selectClause(query, field)?.values;
   return Array.isArray(values) && values.includes(value);
@@ -187,7 +192,7 @@ export function isAnyPicked(query: Query, field: string): boolean {
 }
 
 /** One clause per field, edited in place; no values left drops it. */
-function withSelectValues(query: Query, field: string, values: SelectValues | null): Query {
+export function withSelectValues(query: Query, field: string, values: SelectValues | null): Query {
   const current = selectClause(query, field);
   if (values === null || values.length === 0) {
     return withSelectCleared(query, field);
@@ -214,13 +219,6 @@ export function withSelectToggled(query: Query, field: string, value: string): Q
 /** The any-value row replaces a list of values, and clears itself. */
 export function withSelectAnyToggled(query: Query, field: string): Query {
   return withSelectValues(query, field, isAnyPicked(query, field) ? null : "any");
-}
-
-/** A value that changed its name (a person named) stays picked under the new one. */
-export function withSelectRenamed(query: Query, field: string, from: string, to: string): Query {
-  const values = selectClause(query, field)?.values;
-  if (values === undefined || values === "any") return query;
-  return withSelectValues(query, field, values.map((v) => (v === from ? to : v)));
 }
 
 export function withSelectCleared(query: Query, field: string): Query {

@@ -501,9 +501,7 @@ export function FilterBar() {
           };
           value =
             field?.kind === "flags"
-              ? filter.values === "any"
-                ? field.anyLabel
-                : filter.values.map(field.valueLabel).join(", ")
+              ? field.describe(filter.values)
               : filter.values === "any"
                 ? "any"
                 : filter.values.join(", ");

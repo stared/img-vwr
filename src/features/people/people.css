@@ -80,3 +80,26 @@
 .person-bg {
   color: var(--text-faint);
 }
+
+/* Person menu: role toggles in one row; none lit = any role. */
+.menu-roles {
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+}
+
+.filter-menu .menu-roles > button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  padding: 3px 8px;
+  gap: 4px;
+  opacity: 0.55;
+}
+
+.filter-menu .menu-roles > button.active {
+  opacity: 1;
+  box-shadow: inset 0 0 0 1px currentColor;
+}

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api, fileUrl, type PersonCluster } from "../../ipc";
-import { isPicked } from "../../state/query";
+import { selectValues } from "../../state/query";
 import { useAppStore } from "../../state/store";
+import { decodePick, encodePick, withPersonRenamed, withPersonToggled } from "./pick";
 import { localJpegPaths, PERSON_MERGE, refreshPeople, usePeopleStore } from "./store";
 
 /** While the scan runs, people re-cluster this often from the photos scanned so far. */
@@ -23,26 +24,26 @@ function PersonShape({ x, hollow, faded }: { x: number; hollow: boolean; faded: 
   );
 }
 
-function SoloIcon() {
+export function SoloIcon() {
   return (
-    <svg viewBox="0 0 16 16" className="role-icon" aria-label="alone in frame">
+    <svg viewBox="0 0 16 16" className="role-icon" aria-label="solo">
       <PersonShape x={0} hollow={false} faded={false} />
     </svg>
   );
 }
 
-function FewIcon() {
+export function GroupIcon() {
   return (
-    <svg viewBox="0 0 22 16" className="role-icon role-icon-wide" aria-label="with others">
+    <svg viewBox="0 0 22 16" className="role-icon role-icon-wide" aria-label="group">
       <PersonShape x={6} hollow={false} faded={true} />
       <PersonShape x={0} hollow={false} faded={false} />
     </svg>
   );
 }
 
-function BgIcon() {
+export function BgIcon() {
   return (
-    <svg viewBox="0 0 16 16" className="role-icon" aria-label="in the background">
+    <svg viewBox="0 0 16 16" className="role-icon" aria-label="background">
       <PersonShape x={0} hollow={true} faded={false} />
     </svg>
   );
@@ -55,7 +56,7 @@ function countTags(
   if (person.solo.length > 0)
     tags.push({ key: "solo", Icon: SoloIcon, n: person.solo.length, dim: false });
   if (person.few.length > 0)
-    tags.push({ key: "few", Icon: FewIcon, n: person.few.length, dim: false });
+    tags.push({ key: "few", Icon: GroupIcon, n: person.few.length, dim: false });
   if (person.background.length > 0)
     tags.push({ key: "bg", Icon: BgIcon, n: person.background.length, dim: true });
   return tags;
@@ -63,11 +64,6 @@ function countTags(
 
 export function personLabel(person: PersonCluster): string {
   return person.name ?? `person ${person.id}`;
-}
-
-/** The same label from the id alone: a named person's id is their name, an unnamed one's an ordinal. */
-export function personIdLabel(id: string): string {
-  return /^\d+$/.test(id) ? `person ${id}` : id;
 }
 
 export function CountsRow({ person }: { person: PersonCluster }) {
@@ -91,8 +87,10 @@ export function PeoplePanel() {
   const progress = usePeopleStore((s) => s.progress);
   const epoch = useAppStore((s) => s.epoch);
   const query = useAppStore((s) => s.query);
-  const toggleSelectFilter = useAppStore((s) => s.toggleSelectFilter);
-  const renameSelectValue = useAppStore((s) => s.renameSelectValue);
+  const setSelectValues = useAppStore((s) => s.setSelectValues);
+  const pick = decodePick(selectValues(query, "person"));
+  const picked = (id: string) => pick.who !== "any" && pick.who.includes(id);
+  const toggle = (id: string) => setSelectValues("person", encodePick(withPersonToggled(pick, id)));
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
 
@@ -139,10 +137,10 @@ export function PeoplePanel() {
     if (name === (person.name ?? "")) return;
     try {
       await api.facesRename(person.id, name, PERSON_MERGE);
-      if (isPicked(query, "person", person.id)) {
+      if (picked(person.id)) {
         // Renaming changes the cluster id; re-point an active filter, or drop it on un-name.
-        if (name !== "") renameSelectValue("person", person.id, name);
-        else toggleSelectFilter("person", person.id);
+        const next = name !== "" ? withPersonRenamed(pick, person.id, name) : withPersonToggled(pick, person.id);
+        setSelectValues("person", encodePick(next));
       }
       await refreshPeople();
     } catch (error) {
@@ -188,8 +186,8 @@ export function PeoplePanel() {
             ) : (
               <button
                 key={person.id}
-                className={`person-chip ${isPicked(query, "person", person.id) ? "active" : ""}`}
-                onClick={() => toggleSelectFilter("person", person.id)}
+                className={`person-chip ${picked(person.id) ? "active" : ""}`}
+                onClick={() => toggle(person.id)}
               >
                 <img src={fileUrl(person.cover)} alt={personLabel(person)} draggable={false} />
                 <span

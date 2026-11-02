@@ -130,8 +130,7 @@ export function registerLabels(): void {
     reads: [LABELS],
     Menu: TagMenuItems,
     values: (_entry, data) => data.get(LABELS).tags,
-    anyLabel: ANY_TAG,
-    valueLabel: (tag) => tag,
+    describe: (values) => (values === "any" ? ANY_TAG : values.join(", ")),
   });
 
   registerSort({

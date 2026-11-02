@@ -4,6 +4,7 @@ import { api, type PersonCluster } from "../../ipc";
 import { storeChannel } from "../../registry/channels";
 import { isRawEntry, stackKeyOf, stackKeyOfPath } from "../../state/stacks";
 import { useAppStore } from "../../state/store";
+import { qualified, type Role } from "./pick";
 
 /** Same-person cosine threshold in the ArcFace identity space, not the Similarity panel's model. */
 const PERSON_SIM = 0.45;
@@ -20,7 +21,7 @@ const MIN_FACES = 3;
 interface PeopleState {
   /** Face clusters, biggest first; null until a pass has run for this folder. */
   people: PersonCluster[] | null;
-  /** photo path → person-cluster ids (detected or implied); rebuilt whenever `people` lands. */
+  /** photo path → person ids, plus "id@role" and "@role" per detected face (see pick.ts); rebuilt whenever `people` lands. */
   byPath: Record<string, string[]>;
   /** Face-detection progress; null when idle. */
   progress: { done: number; total: number } | null;
@@ -34,12 +35,24 @@ export const usePeopleStore = create<PeopleState>()((set) => ({
   byPath: {},
   progress: null,
   loaded: (people) => {
-    const byPath: Record<string, string[]> = {};
+    const sets: Record<string, Set<string>> = {};
+    const add = (path: string, value: string) => (sets[path] ??= new Set()).add(value);
     for (const cluster of people) {
-      for (const path of [...cluster.photos, ...cluster.implied]) {
-        (byPath[path] ??= []).push(cluster.id);
+      // Implied photos have no face to judge a role from.
+      for (const path of [...cluster.photos, ...cluster.implied]) add(path, cluster.id);
+      const byRole: [Role, string[]][] = [
+        ["solo", cluster.solo],
+        ["group", cluster.few],
+        ["background", cluster.background],
+      ];
+      for (const [role, paths] of byRole) {
+        for (const path of paths) {
+          add(path, qualified(cluster.id, role));
+          add(path, qualified("", role));
+        }
       }
     }
+    const byPath = Object.fromEntries(Object.entries(sets).map(([path, s]) => [path, [...s]]));
     // Raws are never scanned (see localJpegPaths); one has its sibling JPEG's people.
     const byStack = new Map(Object.entries(byPath).map(([path, ids]) => [stackKeyOfPath(path), ids]));
     for (const entry of useAppStore.getState().entries) {

@@ -1,33 +1,63 @@
 import { events } from "../../ipc";
 import { registerFilterField } from "../../registry/filters";
 import { always, registerPanel } from "../../registry/panels";
-import { isAnyPicked, isPicked } from "../../state/query";
+import { selectValues } from "../../state/query";
 import { useAppStore } from "../../state/store";
 import "./people.css";
-import { CountsRow, PeoplePanel, personIdLabel, personLabel } from "./PeoplePanel";
+import { BgIcon, CountsRow, GroupIcon, PeoplePanel, personLabel, SoloIcon } from "./PeoplePanel";
+import {
+  ANYONE,
+  decodePick,
+  describePick,
+  encodePick,
+  withAnyoneToggled,
+  withPersonToggled,
+  withRoleToggled,
+  type PersonPick,
+  type Role,
+} from "./pick";
 import { followScope, PEOPLE, usePeopleStore } from "./store";
 
-const ANYONE = "anyone";
+const ROLE_ICONS: [Role, () => React.JSX.Element][] = [
+  ["solo", SoloIcon],
+  ["group", GroupIcon],
+  ["background", BgIcon],
+];
 
+/** Roles on top (none picked = any role), then who. */
 function PersonMenuItems() {
   const people = usePeopleStore((s) => s.people);
   const query = useAppStore((s) => s.query);
-  const toggleSelectFilter = useAppStore((s) => s.toggleSelectFilter);
-  const toggleSelectAny = useAppStore((s) => s.toggleSelectAny);
+  const setSelectValues = useAppStore((s) => s.setSelectValues);
   if (people === null || people.length === 0) {
     return <span className="menu-empty">no people found yet; see the People panel</span>;
   }
+  const pick = decodePick(selectValues(query, "person"));
+  const set = (next: PersonPick) => setSelectValues("person", encodePick(next));
+  const check = (on: boolean) => <span className="menu-check">{on ? "✓" : ""}</span>;
   return (
     <>
-      <button onClick={() => toggleSelectAny("person")}>
+      <div className="menu-roles">
+        {ROLE_ICONS.map(([role, Icon]) => (
+          <button
+            key={role}
+            className={pick.roles.includes(role) ? "active" : undefined}
+            onClick={() => set(withRoleToggled(pick, role))}
+          >
+            <Icon />
+            {role}
+          </button>
+        ))}
+      </div>
+      <button onClick={() => set(withAnyoneToggled(pick))}>
         {ANYONE}
-        <span className="menu-check">{isAnyPicked(query, "person") ? "✓" : ""}</span>
+        {check(pick.who === "any")}
       </button>
       {people.map((person) => (
-        <button key={person.id} onClick={() => toggleSelectFilter("person", person.id)}>
+        <button key={person.id} onClick={() => set(withPersonToggled(pick, person.id))}>
           {personLabel(person)}
           <CountsRow person={person} />
-          <span className="menu-check">{isPicked(query, "person", person.id) ? "✓" : ""}</span>
+          {check(pick.who !== "any" && pick.who.includes(person.id))}
         </button>
       ))}
     </>
@@ -43,8 +73,7 @@ export function registerPeople(): void {
     reads: [PEOPLE],
     Menu: PersonMenuItems,
     values: (_entry, data) => data.get(PEOPLE),
-    anyLabel: ANYONE,
-    valueLabel: personIdLabel,
+    describe: describePick,
   });
 
   registerPanel({

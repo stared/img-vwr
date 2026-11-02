@@ -24,7 +24,6 @@ import {
   withRangeToggled,
   withSelectAnyToggled,
   withSelectNegated,
-  withSelectRenamed,
   withSelectToggled,
   withSort,
 } from "./query";
@@ -164,8 +163,7 @@ beforeAll(() => {
     reads: [LABELS],
     Menu: NoMenu,
     values: (_entry, data) => data.get(LABELS).tags,
-    anyLabel: "any tag",
-    valueLabel: (tag) => tag,
+    describe: (values) => (values === "any" ? "any tag" : values.join(", ")),
   });
   registerSort({
     id: "stars",
@@ -432,10 +430,6 @@ describe("applyQuery", () => {
       "beach2.jpg",
       "zoo.webp",
     ]);
-    // A renamed value stays picked under its new name.
-    expect(withSelectRenamed(q, "tag", "sea", "ocean").filters[0]).toMatchObject({
-      values: ["ocean", "animals"],
-    });
   });
 
   it("changing a range operator keeps its value and label", () => {

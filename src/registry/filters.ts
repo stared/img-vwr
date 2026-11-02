@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 
 import type { FileEntry } from "../ipc";
 import type { PhotoData, Reads } from "./channels";
-import type { RangeOp } from "../state/query";
+import type { RangeOp, SelectValues } from "../state/query";
 import type { Scope } from "../state/store";
 
 interface FieldBase {
@@ -43,10 +43,8 @@ export type FlagsField = FieldBase & {
   reads: Reads;
   Menu: ComponentType<{ close: () => void }>;
   values: (entry: FileEntry, data: PhotoData) => string[];
-  /** Names the clause matching any value at all ("anyone", "any tag"). */
-  anyLabel: string;
-  /** How the chip names a value, when the stored id is not what menus show. */
-  valueLabel: (value: string) => string;
+  /** The chip's words for a clause's values ("any tag", "me, person 8 · solo"). */
+  describe: (values: SelectValues) => string;
 };
 
 /** Compares a numeric value against a half-open [from, to). */
