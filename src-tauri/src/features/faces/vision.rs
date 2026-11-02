@@ -6,7 +6,9 @@ use objc2_core_graphics::{
 };
 use objc2_foundation::{NSArray, NSDictionary};
 use objc2_vision::{
-    VNDetectFaceLandmarksRequest, VNFaceLandmarkRegion2D, VNImageRequestHandler, VNRequest,
+    VNDetectFaceLandmarksRequest, VNDetectFaceRectanglesRequest,
+    VNDetectFaceRectanglesRequestRevision3, VNFaceLandmarkRegion2D, VNFaceObservationAccepting,
+    VNImageRequestHandler, VNRequest,
 };
 
 use super::{DetectedFace, FaceBox};
@@ -41,18 +43,26 @@ fn detect_rgba(rgba: &image::RgbaImage) -> Result<Vec<DetectedFace>, String> {
             CGColorRenderingIntent::RenderingIntentDefault,
         )
         .ok_or("CGImage creation failed")?;
-        let handler = VNImageRequestHandler::initWithCGImage_options(
-            VNImageRequestHandler::alloc(),
-            &image,
-            &NSDictionary::new(),
-        );
+        let perform = |request: Retained<VNRequest>| -> Result<(), String> {
+            // A fresh handler per request: one handler reused its first detection for the landmarks pass.
+            VNImageRequestHandler::initWithCGImage_options(
+                VNImageRequestHandler::alloc(),
+                &image,
+                &NSDictionary::new(),
+            )
+            .performRequests_error(&NSArray::from_retained_slice(&[request]))
+            .map_err(|e| e.to_string())
+        };
+        // The landmarks request alone detects with revision 2, which misses faces in dim coloured light that revision 3 finds.
+        let detect = VNDetectFaceRectanglesRequest::new();
+        detect.setRevision(VNDetectFaceRectanglesRequestRevision3);
+        perform(Retained::into_super(Retained::into_super(detect.clone())))?;
+        let Some(found) = detect.results() else {
+            return Ok(Vec::new());
+        };
         let request = VNDetectFaceLandmarksRequest::new();
-        let as_request: Retained<VNRequest> =
-            Retained::into_super(Retained::into_super(request.clone()));
-        let requests = NSArray::from_retained_slice(&[as_request]);
-        handler
-            .performRequests_error(&requests)
-            .map_err(|e| e.to_string())?;
+        request.setInputFaceObservations(Some(&found));
+        perform(Retained::into_super(Retained::into_super(request.clone())))?;
         let Some(results) = request.results() else {
             return Ok(Vec::new());
         };

@@ -804,9 +804,12 @@ fn norm(v: &[f32]) -> f32 {
 /// Pinned so a display-thumbnail resolution bump cannot orphan every detected face and the names hung on people.
 const SIDECAR_KEY_EDGE: u32 = 256;
 
+/// Bump when detection changes: sidecars, crops and identity vectors all hang off this key.
+const DETECTOR: &str = "d3";
+
 fn cache_key_of(path: &str) -> Result<String, String> {
     let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
-    Ok(imgvwr_core::file_cache_key(path, &meta, SIDECAR_KEY_EDGE))
+    Ok(format!("{}-{DETECTOR}", imgvwr_core::file_cache_key(path, &meta, SIDECAR_KEY_EDGE)))
 }
 
 mod align;

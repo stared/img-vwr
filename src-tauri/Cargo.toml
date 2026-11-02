@@ -79,6 +79,7 @@ objc2-vision = { version = "0.3", default-features = false, features = [
   "VNFaceLandmarks",
   "VNRequestHandler",
   "VNObservation",
+  "VNFaceObservationAccepting",
   "VNTypes",
 ] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFData"] }
