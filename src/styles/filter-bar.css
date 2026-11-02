@@ -354,3 +354,11 @@
 .chip-value {
   padding-left: 0;
 }
+
+.back-chip {
+  gap: 8px;
+}
+
+.back-chip .menu-key {
+  margin-right: 0;
+}

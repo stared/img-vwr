@@ -430,6 +430,7 @@ export function FilterBar() {
   const galleryLayout = useAppStore((s) => s.galleryLayout);
   const viewMode = useAppStore((s) => s.viewMode);
   const setGalleryLayout = useAppStore((s) => s.setGalleryLayout);
+  const closeViewer = useAppStore((s) => s.closeViewer);
   const total = useAppStore((s) => s.entries.length);
   const visible = useVisibleEntries().length;
   const currentView = getView(galleryLayout);
@@ -536,6 +537,14 @@ export function FilterBar() {
 
       <AddFilterMenu scope={scope} />
 
+      {viewMode === "viewer" ? (
+        <div className="filterbar-right">
+          <button className="chip back-chip" onClick={closeViewer} title="close this photo">
+            ← back to {(currentView?.label ?? galleryLayout).toLowerCase()}
+            <span className="menu-key">esc</span>
+          </button>
+        </div>
+      ) : (
       <div className="filterbar-right">
       <span className="result-count" title={`${total} images in the input`}>
         {visible} result{visible === 1 ? "" : "s"}
@@ -570,8 +579,9 @@ export function FilterBar() {
 
       <SortChip scope={scope} sort={query.sort} />
 
-      {currentView?.zoomable === true && viewMode === "gallery" && <ZoomBar />}
+      {currentView?.zoomable === true && <ZoomBar />}
       </div>
+      )}
     </div>
   );
 }
