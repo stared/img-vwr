@@ -71,7 +71,7 @@ function EditableChip({
   renderMenu,
 }: {
   chipKey: string;
-  value: string;
+  value: ReactNode;
   title?: string;
   op?: ChipOp;
   onRemove?: () => void;
@@ -489,7 +489,7 @@ export function FilterBar() {
         }
         const field = getFilterField(filter.field);
         let op: ChipOp | undefined;
-        let value = filter.kind === "range" ? filter.label : "";
+        let value: ReactNode = filter.kind === "range" ? filter.label : "";
         if (filter.kind === "select") {
           // A photo has many tags or people but one camera: "a person in it ∈ {…}" vs "its camera =".
           const many = field?.kind === "flags";

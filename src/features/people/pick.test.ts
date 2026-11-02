@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodePick, describePick, encodePick, withPersonRenamed, withRoleToggled } from "./pick";
+import { decodePick, encodePick, pickNames, withPersonRenamed, withRoleToggled } from "./pick";
 
 describe("person picks", () => {
   it("round-trips people and roles through clause values", () => {
@@ -8,18 +8,17 @@ describe("person picks", () => {
     const values = encodePick(pick);
     expect(values).toEqual(["me@solo", "8@solo"]);
     expect(decodePick(values)).toEqual(pick);
-    expect(describePick(values ?? "any")).toBe("me, person 8 · solo");
+    expect(pickNames(pick)).toBe("me, person 8");
   });
 
-  it("a role alone means anyone in that role", () => {
+  it("roles start all on; unticking one with no one picked means anyone in the rest", () => {
     const pick = withRoleToggled(decodePick(null), "background");
-    expect(encodePick(pick)).toEqual(["@background"]);
-    expect(describePick(["@background"])).toBe("anyone · background");
+    expect(encodePick(pick)).toEqual(["@solo", "@group"]);
   });
 
-  it("every role picked is no restriction", () => {
-    let pick = decodePick(["me"]);
-    for (const role of ["solo", "group", "background"] as const) pick = withRoleToggled(pick, role);
+  it("unticking the last role turns all back on", () => {
+    let pick = decodePick(["me@solo"]);
+    pick = withRoleToggled(pick, "solo");
     expect(encodePick(pick)).toEqual(["me"]);
   });
 

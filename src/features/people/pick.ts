@@ -46,11 +46,13 @@ export function encodePick(pick: PersonPick): SelectValues | null {
   return ids.flatMap((id) => roles.map((role) => qualified(id, role)));
 }
 
-/** Picking a role with no one picked yet means anyone in that role. */
+/** Roles show as all on by default, so a click unticks one; unticking the last turns all back on. A role picked with no one picked means anyone. */
+export function isRoleOn(pick: PersonPick, role: Role): boolean {
+  return pick.roles.length === 0 || pick.roles.includes(role);
+}
+
 export function withRoleToggled(pick: PersonPick, role: Role): PersonPick {
-  const roles = pick.roles.includes(role)
-    ? pick.roles.filter((r) => r !== role)
-    : ROLES.filter((r) => r === role || pick.roles.includes(r));
+  const roles = ROLES.filter((r) => (r === role ? !isRoleOn(pick, r) : isRoleOn(pick, r)));
   const who = pick.who !== "any" && pick.who.length === 0 ? "any" : pick.who;
   return { who, roles };
 }
@@ -75,8 +77,6 @@ export function personIdLabel(id: string): string {
   return /^\d+$/.test(id) ? `person ${id}` : id;
 }
 
-export function describePick(values: SelectValues): string {
-  const { who, roles } = decodePick(values);
-  const names = who === "any" ? ANYONE : who.map(personIdLabel).join(", ");
-  return roles.length === 0 ? names : `${names} · ${roles.join(", ")}`;
+export function pickNames(pick: PersonPick): string {
+  return pick.who === "any" ? ANYONE : pick.who.map(personIdLabel).join(", ");
 }

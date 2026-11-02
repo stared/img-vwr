@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 import type { FileEntry } from "../ipc";
 import type { PhotoData, Reads } from "./channels";
@@ -43,8 +43,8 @@ export type FlagsField = FieldBase & {
   reads: Reads;
   Menu: ComponentType<{ close: () => void }>;
   values: (entry: FileEntry, data: PhotoData) => string[];
-  /** The chip's words for a clause's values ("any tag", "me, person 8 · solo"). */
-  describe: (values: SelectValues) => string;
+  /** The chip's value part for a clause ("any tag", people with their role icons). */
+  describe: (values: SelectValues) => ReactNode;
 };
 
 /** Compares a numeric value against a half-open [from, to). */

@@ -8,8 +8,9 @@ import { BgIcon, CountsRow, GroupIcon, PeoplePanel, personLabel, SoloIcon } from
 import {
   ANYONE,
   decodePick,
-  describePick,
   encodePick,
+  isRoleOn,
+  pickNames,
   withAnyoneToggled,
   withPersonToggled,
   withRoleToggled,
@@ -24,7 +25,23 @@ const ROLE_ICONS: [Role, () => React.JSX.Element][] = [
   ["background", BgIcon],
 ];
 
-/** Roles on top (none picked = any role), then who. */
+/** Names, then the icons of the roles on — all three when unrestricted, as the menu shows them. */
+function PickValue({ pick }: { pick: PersonPick }) {
+  return (
+    <span className="pick-value">
+      {pickNames(pick)}
+      <span className="pick-roles">
+        {ROLE_ICONS.filter(([role]) => isRoleOn(pick, role)).map(([role, Icon]) => (
+          <span key={role} title={role}>
+            <Icon />
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+/** Roles on top (all on = any role), then who. */
 function PersonMenuItems() {
   const people = usePeopleStore((s) => s.people);
   const query = useAppStore((s) => s.query);
@@ -41,7 +58,7 @@ function PersonMenuItems() {
         {ROLE_ICONS.map(([role, Icon]) => (
           <button
             key={role}
-            className={pick.roles.includes(role) ? "active" : undefined}
+            className={isRoleOn(pick, role) ? "active" : undefined}
             onClick={() => set(withRoleToggled(pick, role))}
           >
             <Icon />
@@ -73,7 +90,7 @@ export function registerPeople(): void {
     reads: [PEOPLE],
     Menu: PersonMenuItems,
     values: (_entry, data) => data.get(PEOPLE),
-    describe: describePick,
+    describe: (values) => <PickValue pick={decodePick(values)} />,
   });
 
   registerPanel({

@@ -81,7 +81,7 @@
   color: var(--text-faint);
 }
 
-/* Person menu: role toggles in one row; none lit = any role. */
+/* Person menu: role toggles in one row, all lit by default. */
 .menu-roles {
   display: flex;
   gap: 4px;
@@ -102,4 +102,19 @@
 .filter-menu .menu-roles > button.active {
   opacity: 1;
   box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* Chip value: names, then the role icons that are on. */
+.pick-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* As dim and small as the People panel's counts. */
+.pick-roles {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-dim);
 }
