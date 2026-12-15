@@ -29,7 +29,7 @@ const ROLE_ICONS: [Role, () => React.JSX.Element][] = [
 function PickValue({ pick }: { pick: PersonPick }) {
   return (
     <span className="pick-value">
-      {pickNames(pick)}
+      <span className="pick-names" title={pickNames(pick)}>{pickNames(pick)}</span>
       <span className="pick-roles">
         {ROLE_ICONS.filter(([role]) => isRoleOn(pick, role)).map(([role, Icon]) => (
           <span key={role} title={role}>
@@ -72,7 +72,7 @@ function PersonMenuItems() {
       </button>
       {people.map((person) => (
         <button key={person.id} onClick={() => set(withPersonToggled(pick, person.id))}>
-          {personLabel(person)}
+          <span className="person-name" title={personLabel(person)}>{personLabel(person)}</span>
           <CountsRow person={person} />
           {check(pick.who !== "any" && pick.who.includes(person.id))}
         </button>

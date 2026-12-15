@@ -1,6 +1,9 @@
 /* ---- Filter bar ---- */
 
 .filterbar {
+  max-height: 38vh;
+  overflow-y: auto;
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -10,6 +13,9 @@
 }
 
 .filterbar-right {
+  flex-wrap: wrap;
+  max-width: 100%;
+  justify-content: flex-end;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -24,6 +30,8 @@
 }
 
 .chip {
+  min-width: 0;
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -33,11 +41,26 @@
   color: var(--text);
 }
 
+.chip-label,
+.chip-seg:not(:first-child):not(:last-child) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Clip the start of a path while preserving the original text direction inside bdi. */
+.path-tail {
+  direction: rtl;
+  text-align: left;
+}
+
 .chip-key {
   color: var(--text-dim);
 }
 
 .sort-control {
+  max-width: 100%;
+  display: flex;
   position: relative;
 }
 
@@ -48,8 +71,11 @@
 /* Above the menu backdrop: the chip stays interactive while collecting a parameter. */
 .chip-sort {
   position: relative;
-  z-index: 51;
   padding: 0;
+}
+
+.sort-control:has(.menu-backdrop) .chip-sort {
+  z-index: 51;
 }
 
 .chip-seg {
@@ -82,12 +108,11 @@
 }
 
 .filter-menu.sort-menu {
-  left: auto;
-  right: 0;
   min-width: 200px;
 }
 
 .chip input {
+  min-width: 0;
   width: 130px;
   font: inherit;
   color: var(--text);
@@ -97,6 +122,7 @@
 }
 
 .chip-wrap {
+  max-width: min(100%, 54ch);
   position: relative;
   display: inline-flex;
 }
@@ -106,11 +132,13 @@
 }
 
 .chip-body {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
   color: var(--text);
+  white-space: nowrap;
 }
 
 .chip-removable .chip-body {
@@ -214,6 +242,19 @@
   position: fixed;
   inset: 0;
   z-index: 50;
+}
+
+.filterbar .filter-menu {
+  z-index: 52;
+  position: fixed;
+  width: max-content;
+  max-width: min(420px, 100vw - 16px);
+  overflow-y: auto;
+}
+
+.filterbar .filter-menu button {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .filter-menu {

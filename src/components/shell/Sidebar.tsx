@@ -1,10 +1,10 @@
 import { titleWithChord } from "../../registry/keybindings";
 import { allPanels } from "../../registry/panels";
-import { useAppStore } from "../../state/store";
+import { showsSidebar, useAppStore } from "../../state/store";
 import { SidebarResizer } from "./SidebarResizer";
 
 export function Sidebar() {
-  const visible = useAppStore((s) => s.sidebarVisible);
+  const visible = useAppStore(showsSidebar);
   const activeId = useAppStore((s) => s.activePanelId);
   const setActivePanel = useAppStore((s) => s.setActivePanel);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);

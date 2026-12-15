@@ -25,7 +25,7 @@ export function LabelsBadge({ path, place }: { path: string; place: BadgePlace }
   if (place === "status") {
     if (stars === null && all.length === 0) return null;
     return (
-      <span className="status-labels">
+      <span className="status-labels" title={all.join(", ")}>
         {stars !== null && <span className="status-stars">{"★".repeat(stars)}</span>}
         {all.map((t) => (
           <span key={t}>

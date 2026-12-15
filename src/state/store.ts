@@ -118,6 +118,8 @@ export interface AppState {
   query: Query;
   findOpen: boolean;
   sidebarVisible: boolean;
+  /** Narrow windows show one panel at a time. Undefined uses the saved wide layout. */
+  compactPanel: "left" | "right" | null | undefined;
   filmstripVisible: boolean;
   activePanelId: string;
   paletteOpen: boolean;
@@ -219,6 +221,14 @@ interface AppActions {
   viewerZoomActual: () => void;
 }
 
+export function showsSidebar(s: AppState) {
+  return s.compactPanel === undefined ? s.sidebarVisible : s.compactPanel === "left";
+}
+
+export function showsInspector(s: AppState) {
+  return s.compactPanel === undefined ? s.inspectorVisible : s.compactPanel === "right";
+}
+
 export const initialState: AppState = {
   scope: null,
   entries: [],
@@ -254,6 +264,7 @@ export const initialState: AppState = {
   query: defaultQuery,
   findOpen: false,
   sidebarVisible: true,
+  compactPanel: undefined,
   filmstripVisible: true,
   activePanelId: "folders",
   paletteOpen: false,
@@ -463,7 +474,9 @@ export const useAppStore = create<AppState & AppActions>()((set, get) => ({
     set({ crops });
   },
 
-  toggleInspector: () => set({ inspectorVisible: !get().inspectorVisible }),
+  toggleInspector: () => set((s) => s.compactPanel === undefined
+    ? { inspectorVisible: !s.inspectorVisible }
+    : { compactPanel: showsInspector(s) ? null : "right" }),
 
   togglePanelFold: (id) =>
     set((s) => ({ panelFolds: { ...s.panelFolds, [id]: !(s.panelFolds[id] ?? false) } })),
@@ -609,12 +622,16 @@ export const useAppStore = create<AppState & AppActions>()((set, get) => ({
 
   toggleFilmstrip: () => set((s) => ({ filmstripVisible: !s.filmstripVisible })),
 
-  toggleSidebar: () => set({ sidebarVisible: !get().sidebarVisible }),
+  toggleSidebar: () => set((s) => s.compactPanel === undefined
+    ? { sidebarVisible: !s.sidebarVisible }
+    : { compactPanel: showsSidebar(s) ? null : "left" }),
 
   setActivePanel: (id) => {
-    const { activePanelId, sidebarVisible } = get();
-    if (id === activePanelId && sidebarVisible) {
-      set({ sidebarVisible: false });
+    const s = get();
+    if (id === s.activePanelId && showsSidebar(s)) {
+      s.toggleSidebar();
+    } else if (s.compactPanel !== undefined) {
+      set({ activePanelId: id, compactPanel: "left" });
     } else {
       set({ activePanelId: id, sidebarVisible: true });
     }

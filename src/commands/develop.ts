@@ -1,6 +1,6 @@
 import { registerCommand, type CommandContext } from "../registry/commands";
 import { useDevelopStore } from "../state/develop";
-import { useAppStore } from "../state/store";
+import { showsInspector, useAppStore } from "../state/store";
 
 function hasSession(): boolean {
   return useDevelopStore.getState().session !== null;
@@ -143,7 +143,7 @@ export function registerDevelopCommands(): void {
     keywords: ["exposure", "white balance", "edit"],
     menus: [],
     run: ({ store }: CommandContext) => {
-      if (!store.getState().inspectorVisible) store.getState().toggleInspector();
+      if (!showsInspector(store.getState())) store.getState().toggleInspector();
     },
   });
 }

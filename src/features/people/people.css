@@ -7,11 +7,13 @@
 
 .people-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
   gap: 8px;
 }
 
 .person-chip {
+  min-width: 0;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -41,6 +43,14 @@
   color: var(--text);
 }
 
+.person-name,
+.pick-names {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .person-name-input {
   width: 100%;
   padding: 0;
@@ -57,7 +67,10 @@
 /* Counts by role: alone, sharing the frame, background. */
 .person-counts {
   display: flex;
-  gap: 7px;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 4px;
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -66,6 +79,13 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
+}
+
+/* In a narrow card the three totals fit better below their icons. */
+@container (max-width: 86px) {
+  .person-counts > span {
+    flex-direction: column;
+  }
 }
 
 .role-icon {
@@ -106,6 +126,7 @@
 
 /* Chip value: names, then the role icons that are on. */
 .pick-value {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -113,6 +134,7 @@
 
 /* As dim and small as the People panel's counts. */
 .pick-roles {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 3px;

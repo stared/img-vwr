@@ -39,6 +39,7 @@
 }
 
 .palette input {
+  min-width: 0;
   width: 100%;
   padding: 12px 14px 12px 0;
   font: inherit;
@@ -57,6 +58,8 @@
 }
 
 .palette li {
+  gap: 8px;
+  overflow-wrap: anywhere;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -75,6 +78,7 @@
 }
 
 .palette-chords {
+  flex: none;
   font-size: 11px;
   color: var(--text-dim);
 }

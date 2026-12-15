@@ -1,7 +1,7 @@
 import { titleWithChord } from "../../registry/keybindings";
 import { allPanels, type Panel } from "../../registry/panels";
 import { useDevelopStore } from "../../state/develop";
-import { useAppStore, useVisibleEntries } from "../../state/store";
+import { showsInspector, useAppStore, useVisibleEntries } from "../../state/store";
 import { PanelSection } from "./PanelSection";
 import { SidebarResizer } from "./SidebarResizer";
 
@@ -13,7 +13,7 @@ function ordered(panels: Panel[], order: string[]): Panel[] {
 }
 
 export function RightSidebar() {
-  const visible = useAppStore((s) => s.inspectorVisible);
+  const visible = useAppStore(showsInspector);
   const toggleInspector = useAppStore((s) => s.toggleInspector);
   const pinned = useAppStore((s) => s.pinnedPanels);
   const order = useAppStore((s) => s.panelOrder);

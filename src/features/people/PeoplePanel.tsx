@@ -193,7 +193,7 @@ export function PeoplePanel() {
                 <img src={fileUrl(person.cover)} alt={personLabel(person)} draggable={false} />
                 <span
                   className="person-name"
-                  title="click to name — the same name given twice merges the two"
+                  title={`${personLabel(person)} — click to name. Matching names merge people.`}
                   onClick={(e) => {
                     e.stopPropagation();
                     startEditing(person);

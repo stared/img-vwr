@@ -4,7 +4,7 @@ import { registerTestViews } from "../test/views";
 
 import { useDevelopStore } from "./develop";
 import { restoreSession, startSessionPersistence } from "./session";
-import { initialState, useAppStore } from "./store";
+import { initialState, showsInspector, showsSidebar, useAppStore } from "./store";
 
 registerTestViews();
 
@@ -33,6 +33,23 @@ afterEach(() => {
 });
 
 describe("restoreSession", () => {
+  it("switches compact panels without changing the saved wide layout", () => {
+    useAppStore.setState({ compactPanel: null, sidebarVisible: false, inspectorVisible: true });
+    const state = useAppStore.getState;
+    expect(showsSidebar(state())).toBe(false);
+    expect(showsInspector(state())).toBe(false);
+    state().toggleInspector();
+    expect(showsInspector(state())).toBe(true);
+    state().setActivePanel("people");
+    expect(showsInspector(state())).toBe(false);
+    expect(showsSidebar(state())).toBe(true);
+    state().toggleSidebar();
+    expect(showsSidebar(state())).toBe(false);
+    useAppStore.setState({ compactPanel: undefined });
+    expect(showsSidebar(state())).toBe(false);
+    expect(showsInspector(state())).toBe(true);
+  });
+
   it("shows the filmstrip by default and remembers a collapsed filmstrip", () => {
     vi.stubGlobal("window", new EventTarget());
     expect(useAppStore.getState().filmstripVisible).toBe(true);

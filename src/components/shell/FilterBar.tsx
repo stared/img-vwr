@@ -1,5 +1,5 @@
 import { literalInput } from "../literalInput";
-import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { executeCommand } from "../../registry/commands";
 import { filterFieldsFor, getFilterField, type FilterField } from "../../registry/filters";
@@ -63,6 +63,35 @@ interface ChipOp {
   next: () => void;
 }
 
+/** Menus can be wider than their chip or the entire gallery. Keep them inside the window. */
+function FilterMenu({ children, end = false }: { children: ReactNode; end?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    const anchor = menu?.parentElement;
+    if (!menu || !anchor) return;
+    const position = () => {
+      const rect = anchor.getBoundingClientRect();
+      const left = end ? rect.right - menu.offsetWidth : rect.left;
+      menu.style.left = `${Math.max(8, Math.min(left, window.innerWidth - menu.offsetWidth - 8))}px`;
+      menu.style.top = `${rect.bottom + 4}px`;
+      menu.style.maxHeight = `${window.innerHeight - rect.bottom - 12}px`;
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(menu);
+    observer.observe(anchor);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [end]);
+  return <div ref={ref} className={end ? "filter-menu sort-menu" : "filter-menu"}>{children}</div>;
+}
+
 function EditableChip({
   chipKey,
   value,
@@ -80,13 +109,14 @@ function EditableChip({
 }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
-  const bodyTitle = title ?? `edit ${chipKey} filter`;
+  const bodyTitle = title ?? (typeof value === "string" ? value : `edit ${chipKey} filter`);
+  const label = typeof value === "string" ? <span className="chip-label">{value}</span> : value;
   return (
     <div className="chip-wrap">
       <span className={`chip chip-edit${onRemove ? " chip-removable" : ""}`}>
         {op === undefined ? (
           <button className="chip-body" title={bodyTitle} onClick={() => setOpen(!open)}>
-            <span className="chip-key">{chipKey}:</span> {value}
+            <span className="chip-key">{chipKey}:</span> {label}
           </button>
         ) : (
           <>
@@ -97,7 +127,7 @@ function EditableChip({
               {op.text}
             </button>
             <button className="chip-body chip-value" title={bodyTitle} onClick={() => setOpen(!open)}>
-              {value}
+              {label}
             </button>
           </>
         )}
@@ -110,7 +140,7 @@ function EditableChip({
       {open && (
         <>
           <div className="menu-backdrop" onClick={close} />
-          <div className="filter-menu">{renderMenu(close)}</div>
+          <FilterMenu>{renderMenu(close)}</FilterMenu>
         </>
       )}
     </div>
@@ -129,7 +159,7 @@ function ScopeChip({ scope }: { scope: Scope }) {
   return (
     <EditableChip
       chipKey={chipKey}
-      value={value}
+      value={scope.kind === "folder" ? <span className="chip-label path-tail"><bdi>{value}</bdi></span> : value}
       title={scope.kind === "folder" ? scope.path : scope.arg}
       renderMenu={(close) => (
         <>
@@ -196,7 +226,7 @@ function AddFilterMenu({ scope }: { scope: Scope }) {
       {open && (
         <>
           <div className="menu-backdrop" onClick={close} />
-          <div className="filter-menu">
+          <FilterMenu>
             {sub === undefined ? (
               <>
                 <span className="menu-section">Filter by</span>
@@ -224,7 +254,7 @@ function AddFilterMenu({ scope }: { scope: Scope }) {
                 <sub.Menu close={close} />
               </>
             )}
-          </div>
+          </FilterMenu>
         </>
       )}
     </div>
@@ -337,13 +367,7 @@ function SortChip({ scope, sort }: { scope: Scope; sort: Sort }) {
             <button
               key={i}
               className={`chip-seg${seg.kind === "text" ? "" : " chip-seg-live"}`}
-              title={
-                seg.kind === "text"
-                  ? "change sort"
-                  : seg.kind === "edit"
-                    ? "click to edit"
-                    : "click to change"
-              }
+              title={`${seg.text} — ${seg.kind === "text" ? "change sort" : seg.kind === "edit" ? "click to edit" : "click to change"}`}
               onClick={onClick}
             >
               {seg.text}
@@ -371,16 +395,16 @@ function SortChip({ scope, sort }: { scope: Scope; sort: Sort }) {
       {SegMenu !== undefined && (
         <>
           <div className="menu-backdrop" onClick={closeAll} />
-          <div className="filter-menu sort-menu">
+          <FilterMenu end>
             <SegMenu close={closeAll} />
-          </div>
+          </FilterMenu>
         </>
       )}
 
       {sortMenuOpen && (
         <>
           <div className="menu-backdrop" onClick={closeAll} />
-          <div className="filter-menu sort-menu">
+          <FilterMenu end>
             {sortOptions(scope).map((row) => {
               if (row.kind === "collect") {
                 return (
@@ -411,7 +435,7 @@ function SortChip({ scope, sort }: { scope: Scope; sort: Sort }) {
                 </button>
               );
             })}
-          </div>
+          </FilterMenu>
         </>
       )}
     </div>

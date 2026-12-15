@@ -75,6 +75,8 @@
 }
 
 .tag-toggle {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 0;
   color: var(--text-dim);
 }
@@ -103,12 +105,15 @@
 }
 
 .status-labels {
+  max-width: 20vw;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
 .status-labels span:not(.tag-dot) {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;

@@ -28,17 +28,17 @@ export function StatusBar() {
 
   return (
     <footer className="statusbar">
-      <span className="status-path" title={scope?.kind === "source" ? scope.arg : scope?.path}>
-        {scope === null
+      <span className="status-path path-tail" title={scope?.kind === "source" ? scope.arg : scope?.path}>
+        <bdi>{scope === null
           ? "No folder open"
           : scope.kind === "folder"
             ? scope.path
-            : `${scope.sourceId} · ${scope.label}`}
+            : `${scope.sourceId} · ${scope.label}`}</bdi>
       </span>
       {StatusControl && <StatusControl />}
       <span className="status-right">
         {entry && <PhotoBadges path={entry.path} place="status" />}
-        {entry && <span>{pairedName(entry, siblings)}</span>}
+        {entry && <span className="status-name" title={pairedName(entry, siblings)}>{pairedName(entry, siblings)}</span>}
         {entry && chosen > 1 && (
           <button
             className="status-selected"

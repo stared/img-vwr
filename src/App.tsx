@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { CommandPalette } from "./components/shell/CommandPalette";
 import { ExportDialog } from "./components/shell/ExportDialog";
@@ -56,6 +56,15 @@ function App() {
   const viewMode = useAppStore((s) => s.viewMode);
   const galleryLayout = useAppStore((s) => s.galleryLayout);
   const GalleryView = getView(galleryLayout)?.component;
+
+  // Two usable sidebars (180 + 220) and a 340px workspace need at least 740px.
+  useLayoutEffect(() => {
+    const narrow = window.matchMedia("(max-width: 739px)");
+    const sync = () => useAppStore.setState({ compactPanel: narrow.matches ? null : undefined });
+    sync();
+    narrow.addEventListener("change", sync);
+    return () => narrow.removeEventListener("change", sync);
+  }, []);
 
   useGlobalKeybindings();
   useFolderMeta();

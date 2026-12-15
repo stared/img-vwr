@@ -10,7 +10,9 @@
   color: var(--text-dim);
 }
 
-.status-path {
+.status-path,
+.status-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -18,8 +20,30 @@
 
 .status-right {
   display: flex;
-  gap: 14px;
+  gap: clamp(5px, 1.4vw, 14px);
+  white-space: nowrap;
+  min-width: 0;
   flex-shrink: 0;
+  max-width: 68vw;
+}
+
+@media (max-width: 640px) {
+  .statusbar {
+    gap: 6px;
+  }
+
+  .status-path:has(~ .status-right .status-name) {
+    display: none;
+  }
+
+  .status-right {
+    margin-left: auto;
+    max-width: 100%;
+  }
+
+  .filmstrip-toggle ~ .status-right {
+    flex-shrink: 1;
+  }
 }
 
 .status-selected {
