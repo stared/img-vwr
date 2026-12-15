@@ -1,3 +1,4 @@
+import { literalInput } from "../literalInput";
 import { useRef, useState } from "react";
 
 export interface SliderTick {
@@ -141,11 +142,11 @@ export function Slider({
 
   const readout = (
     <input
+      {...literalInput}
       className={changed ? "slider-value changed" : "slider-value"}
       value={typing ?? display}
       title="Type a value"
       aria-label={label ? `${label} value` : "Value"}
-      spellCheck={false}
       onChange={(e) => setTyping(e.currentTarget.value)}
       onFocus={(e) => e.currentTarget.select()}
       onBlur={commit}

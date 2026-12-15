@@ -1,3 +1,4 @@
+import { literalInput } from "../literalInput";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -96,6 +97,7 @@ export function CommandPalette() {
         <div className="palette-input">
           {pending && <span className="palette-pending">{pending.title}</span>}
           <input
+            {...literalInput}
             ref={inputRef}
             value={query}
             placeholder={pending ? pending.input?.placeholder : "Type a command…"}

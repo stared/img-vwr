@@ -1,3 +1,4 @@
+import { literalInput } from "../literalInput";
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { executeCommand } from "../../registry/commands";
@@ -296,6 +297,7 @@ function SortChip({ scope, sort }: { scope: Scope; sort: Sort }) {
           if (seg.kind === "edit" && editingSeg === i) {
             return (
               <input
+                {...literalInput}
                 key={i}
                 ref={editRef}
                 value={editText}
@@ -457,6 +459,7 @@ export function FilterBar() {
         <span className="chip">
           <span className="chip-key">name:</span>
           <input
+            {...literalInput}
             ref={inputRef}
             value={nameText}
             placeholder="find…"

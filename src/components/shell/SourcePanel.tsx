@@ -1,3 +1,4 @@
+import { literalInput } from "../literalInput";
 import { useEffect, useState, type ComponentType } from "react";
 
 import type { ImageSource } from "../../registry/sources";
@@ -25,6 +26,7 @@ export function makeSourcePanel(source: ImageSource): ComponentType {
         }}
       >
         <input
+          {...literalInput}
           value={text}
           placeholder={source.placeholder}
           onChange={(e) => setText(e.target.value)}

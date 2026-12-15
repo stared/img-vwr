@@ -1,3 +1,4 @@
+import { literalInput } from "../../components/literalInput";
 import { useMemo, useRef, useState } from "react";
 
 import { SelectMenuItems } from "../../components/shell/filterMenus";
@@ -119,6 +120,7 @@ function TagMenuItems() {
         ))}
       </div>
       <input
+        {...literalInput}
         ref={search}
         className="tag-search"
         autoFocus

@@ -1,3 +1,4 @@
+import { literalInput } from "../../components/literalInput";
 import { useEffect, useRef, useState } from "react";
 
 import { api, fileUrl, type PersonCluster } from "../../ipc";
@@ -170,10 +171,10 @@ export function PeoplePanel() {
               <div key={person.id} className="person-chip">
                 <img src={fileUrl(person.cover)} alt={personLabel(person)} draggable={false} />
                 <input
+                  {...literalInput}
                   className="person-name-input"
                   value={draft}
                   autoFocus
-                  autoComplete="off"
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") void commitName(person);

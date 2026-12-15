@@ -1,3 +1,4 @@
+import { literalInput } from "../literalInput";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { allCommands } from "../../registry/commands";
@@ -96,6 +97,7 @@ export function ShortcutsOverlay() {
         <div className="shortcuts-head">
           <h2>Keyboard shortcuts</h2>
           <input
+            {...literalInput}
             ref={inputRef}
             value={query}
             placeholder="filter…"

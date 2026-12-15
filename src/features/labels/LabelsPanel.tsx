@@ -1,3 +1,4 @@
+import { literalInput } from "../../components/literalInput";
 import { useMemo, useState } from "react";
 
 import type { FileEntry } from "../../ipc";
@@ -91,12 +92,11 @@ function TagToggles({ entry }: { entry: FileEntry }) {
         );
       })}
       <input
+        {...literalInput}
         className="tag-new"
         value={draft}
         placeholder="+ tag"
         title="Tab completes the first match. Enter adds the typed tag."
-        autoComplete="off"
-        spellCheck={false}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           e.stopPropagation();
