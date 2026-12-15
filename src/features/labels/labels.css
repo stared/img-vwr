@@ -121,3 +121,34 @@
 .shot-panel .info-rating {
   padding: 0 12px;
 }
+
+.tag-mode {
+  display: flex;
+  gap: 4px;
+}
+
+.filter-menu .tag-mode button {
+  justify-content: center;
+}
+
+.tag-mode button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+
+.tag-search {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 4px 0;
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font: inherit;
+}
+
+.tag-options {
+  max-height: 45vh;
+  overflow-y: auto;
+}

@@ -1,3 +1,5 @@
+import { useMemo, useRef, useState } from "react";
+
 import { SelectMenuItems } from "../../components/shell/filterMenus";
 import type { FileEntry } from "../../ipc";
 import { labelsForPaths, labelsSetStars, labelsToggleTag } from "../../ipc";
@@ -7,11 +9,12 @@ import { getFilterField, registerFilterField } from "../../registry/filters";
 import { registerKeybindings } from "../../registry/keybindings";
 import { registerPanel } from "../../registry/panels";
 import { registerSort } from "../../registry/sorts";
-import { numberRangeSpec } from "../../state/query";
+import { numberRangeSpec, selectClause } from "../../state/query";
 import { chosenEntries, filesBehind, useAppStore } from "../../state/store";
 import "./labels.css";
 import { LabelsPanel } from "./LabelsPanel";
 import { LABELS, useLabelsStore } from "./store";
+import { collectionTags, matchingTags, tagSuggestions } from "./tags";
 import { LabelsBadge, TagDot } from "./TagDot";
 
 /** A stacked raw+JPEG pair is one photograph; its labels go to both files. */
@@ -81,25 +84,65 @@ const ANY_TAG = "any tag";
 function TagMenuItems() {
   const entries = useAppStore((s) => s.entries);
   const labels = useLabelsStore((s) => s.labels);
-  const counts = new Map<string, number>();
-  for (const entry of entries) {
-    for (const tag of labels[entry.path]?.tags ?? []) {
-      counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
-  }
-  const buckets = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([tag]) => ({
-      label: (
-        <span className="menu-tag">
-          <TagDot tag={tag} fill="all" />
-          {tag}
-        </span>
-      ),
-      value: tag,
-    }));
+  const tags = useMemo(() => collectionTags(entries, labels), [entries, labels]);
+  const clause = useAppStore((s) => selectClause(s.query, "tag"));
+  const negate = useAppStore((s) => s.negateSelectFilter);
+  const toggle = useAppStore((s) => s.toggleSelectFilter);
+  const [draft, setDraft] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const [initialNegate, setInitialNegate] = useState(clause?.negate ?? false);
+  const without = clause?.negate ?? initialNegate;
+  const buckets = matchingTags(tags, draft).map((tag) => ({
+    label: (
+      <span className="menu-tag">
+        <TagDot tag={tag} fill="all" />
+        {tag}
+      </span>
+    ),
+    value: tag,
+  }));
   return (
-    <SelectMenuItems field="tag" anyLabel={ANY_TAG} buckets={buckets} empty="nothing tagged (yet)" />
+    <>
+      <div className="tag-mode">
+        {[false, true].map((mode) => (
+          <button
+            key={String(mode)}
+            aria-pressed={without === mode}
+            onClick={() => {
+              setInitialNegate(mode);
+              search.current?.focus();
+              if (clause && mode !== without) negate("tag");
+            }}
+          >
+            {mode ? "Without" : "With"}
+          </button>
+        ))}
+      </div>
+      <input
+        ref={search}
+        className="tag-search"
+        autoFocus
+        placeholder="Find a tag…"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && draft.trim() && buckets[0]) {
+            e.preventDefault();
+            toggle("tag", buckets[0].value, without);
+            setDraft("");
+          }
+        }}
+      />
+      <div className="tag-options">
+        <SelectMenuItems
+          field="tag"
+          anyLabel={draft.trim() ? null : ANY_TAG}
+          buckets={buckets}
+          initialNegate={without}
+          empty={tags.length ? "No matching tags" : "nothing tagged (yet)"}
+        />
+      </div>
+    </>
   );
 }
 
@@ -163,7 +206,13 @@ export function registerLabels(): void {
     id: "labels.tag",
     title: "Tag Image…",
     keywords: ["label", "keyword", "add tag", "remove tag"],
-    input: { placeholder: "add or remove a tag, e.g. family" },
+    input: {
+      placeholder: "add or remove a tag, e.g. family",
+      suggestions: () => {
+        const tags = collectionTags(useAppStore.getState().entries, useLabelsStore.getState().labels);
+        return (draft) => tagSuggestions(tags, draft);
+      },
+    },
     menus: [{ menu: "image", section: "labels", submenu: null, label: "Tag Image…" }],
     when: hasSelection,
     run: async (_ctx, arg) => {

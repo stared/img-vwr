@@ -187,9 +187,9 @@ interface AppActions {
   setSort: (sort: Sort) => void;
   clearFormatFilter: () => void;
   toggleFormatFilter: (group: string) => void;
-  toggleSelectFilter: (field: string, value: string) => void;
+  toggleSelectFilter: (field: string, value: string, initialNegate?: boolean) => void;
   toggleRangeFilter: (field: string, from: number, to: number, label: string) => void;
-  toggleSelectAny: (field: string) => void;
+  toggleSelectAny: (field: string, initialNegate?: boolean) => void;
   setSelectValues: (field: string, values: SelectValues | null) => void;
   clearSelectFilter: (field: string) => void;
   setRangeFilter: (field: string, from: number, to: number, label: string) => void;
@@ -578,13 +578,13 @@ export const useAppStore = create<AppState & AppActions>()((set, get) => ({
 
   toggleFormatFilter: (group) => set(withQuery(get(), withFormatToggled(get().query, group))),
 
-  toggleSelectFilter: (field, value) =>
-    set(withQuery(get(), withSelectToggled(get().query, field, value))),
+  toggleSelectFilter: (field, value, initialNegate) =>
+    set(withQuery(get(), withSelectToggled(get().query, field, value, initialNegate))),
 
   toggleRangeFilter: (field, from, to, label) =>
     set(withQuery(get(), withRangeToggled(get().query, field, from, to, label))),
 
-  toggleSelectAny: (field) => set(withQuery(get(), withSelectAnyToggled(get().query, field))),
+  toggleSelectAny: (field, initialNegate) => set(withQuery(get(), withSelectAnyToggled(get().query, field, initialNegate))),
 
   setSelectValues: (field, values) =>
     set(withQuery(get(), withSelectValues(get().query, field, values))),

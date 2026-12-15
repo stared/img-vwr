@@ -39,10 +39,21 @@ export function CommandPalette() {
     }
   }, [paletteOpen, palettePrompt]);
 
+  const suggest = useMemo(
+    () => (paletteOpen ? pending?.input?.suggestions?.() : undefined),
+    [paletteOpen, pending],
+  );
+  const options = useMemo(() => suggest?.(query) ?? [], [suggest, query]);
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current?.children[cursor]?.scrollIntoView({ block: "nearest" });
+  }, [cursor, query, pending]);
+
   if (!paletteOpen) return null;
 
   const run = (command: Command) => {
     if (command.input) {
+      setCursor(0);
       setPending(command);
       setQuery("");
       inputRef.current?.focus();
@@ -52,21 +63,25 @@ export function CommandPalette() {
     executeCommand(command.id, ctx);
   };
 
-  const runPending = () => {
-    if (!pending || query.trim() === "") return;
+  const runPending = (value: string) => {
+    if (!pending || !value) return;
     setPaletteOpen(false);
-    executeCommand(pending.id, ctx, query.trim());
+    executeCommand(pending.id, ctx, value);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       if (pending) {
+        setCursor(0);
         setPending(null);
         setQuery("");
       } else setPaletteOpen(false);
-    } else if (e.key === "Enter" && pending) runPending();
-    else if (e.key === "ArrowDown") setCursor((c) => Math.min(results.length - 1, c + 1));
-    else if (e.key === "ArrowUp") setCursor((c) => Math.max(0, c - 1));
+    } else if (e.key === "Enter" && pending) {
+      runPending(options[cursor]?.value ?? query.trim());
+    } else if (e.key === "ArrowDown") {
+      const count = pending ? options.length : results.length;
+      setCursor((c) => Math.max(0, Math.min(count - 1, c + 1)));
+    } else if (e.key === "ArrowUp") setCursor((c) => Math.max(0, c - 1));
     else if (e.key === "Enter") {
       const chosen = results[cursor];
       if (chosen) run(chosen);
@@ -91,8 +106,23 @@ export function CommandPalette() {
             onKeyDown={onKeyDown}
           />
         </div>
+        {options.length > 0 && (
+          <ul ref={list}>
+            {options.map(({ value, create }, i) => (
+              <li
+                key={value}
+                className={i === cursor ? "active" : ""}
+                onMouseEnter={() => setCursor(i)}
+                onClick={() => runPending(value)}
+              >
+                <span>{value}</span>
+                {create && <span className="palette-chords">Create new</span>}
+              </li>
+            ))}
+          </ul>
+        )}
         {!pending && (
-          <ul>
+          <ul ref={list}>
             {results.map((command, i) => (
               <li
                 key={command.id}

@@ -390,7 +390,8 @@ describe("applyQuery", () => {
 
   it("a negated tag clause keeps everything without the tag, untagged included", () => {
     const labels = { "/p/beach2.jpg": { stars: null, tags: ["sea"] } };
-    const notSea = withSelectNegated(withSelectToggled(defaultQuery, "tag", "sea"), "tag");
+    const notSea = withSelectToggled(defaultQuery, "tag", "sea", true);
+    expect(notSea).toEqual(withSelectNegated(withSelectToggled(defaultQuery, "tag", "sea"), "tag"));
     const names = applyQuery(ENTRIES, notSea, data({ labels })).map((e) => e.name);
     expect(names).not.toContain("beach2.jpg");
     expect(names).toHaveLength(ENTRIES.length - 1);
@@ -410,6 +411,7 @@ describe("applyQuery", () => {
       "beach2.jpg",
       "zoo.webp",
     ]);
+    expect(withSelectAnyToggled(defaultQuery, "tag", true)).toEqual(withSelectNegated(tagged, "tag"));
     const untagged = applyQuery(ENTRIES, withSelectNegated(tagged, "tag"), data({ labels }));
     expect(untagged).toHaveLength(ENTRIES.length - 2);
     // A value replaces "any"; "any" replaces values; toggling "any" again clears.

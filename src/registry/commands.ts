@@ -24,7 +24,10 @@ export interface Command {
   title: string;
   keywords: string[];
   /** The palette collects a text argument before running; null = runs at once. */
-  input: { placeholder: string } | null;
+  input: {
+    placeholder: string;
+    suggestions?: () => (query: string) => { value: string; create: boolean }[];
+  } | null;
   /** Every command states its placements; [] = palette only. */
   menus: MenuPlacement[];
   /** Applicable now; menus gray the row and keys fall through when false. */

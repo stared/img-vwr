@@ -172,7 +172,7 @@ export function withNameFilter(query: Query, substring: string): Query {
   };
 }
 
-function selectClause(query: Query, field: string) {
+export function selectClause(query: Query, field: string) {
   const f = query.filters.find((f) => f.kind === "select" && f.field === field);
   return f?.kind === "select" ? f : undefined;
 }
@@ -192,13 +192,13 @@ export function isAnyPicked(query: Query, field: string): boolean {
 }
 
 /** One clause per field, edited in place; no values left drops it. */
-export function withSelectValues(query: Query, field: string, values: SelectValues | null): Query {
+export function withSelectValues(query: Query, field: string, values: SelectValues | null, initialNegate = false): Query {
   const current = selectClause(query, field);
   if (values === null || values.length === 0) {
     return withSelectCleared(query, field);
   }
   if (current === undefined) {
-    return { ...query, filters: [...query.filters, { kind: "select", field, values, negate: false }] };
+    return { ...query, filters: [...query.filters, { kind: "select", field, values, negate: initialNegate }] };
   }
   return {
     ...query,
@@ -206,19 +206,20 @@ export function withSelectValues(query: Query, field: string, values: SelectValu
   };
 }
 
-export function withSelectToggled(query: Query, field: string, value: string): Query {
+export function withSelectToggled(query: Query, field: string, value: string, initialNegate = false): Query {
   const values = selectClause(query, field)?.values ?? [];
   if (values === "any") return withSelectValues(query, field, [value]);
   return withSelectValues(
     query,
     field,
     values.includes(value) ? values.filter((v) => v !== value) : [...values, value],
+    initialNegate,
   );
 }
 
 /** The any-value row replaces a list of values, and clears itself. */
-export function withSelectAnyToggled(query: Query, field: string): Query {
-  return withSelectValues(query, field, isAnyPicked(query, field) ? null : "any");
+export function withSelectAnyToggled(query: Query, field: string, initialNegate = false): Query {
+  return withSelectValues(query, field, isAnyPicked(query, field) ? null : "any", initialNegate);
 }
 
 export function withSelectCleared(query: Query, field: string): Query {

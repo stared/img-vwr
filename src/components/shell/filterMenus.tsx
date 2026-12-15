@@ -46,11 +46,13 @@ export function SelectMenuItems({
   field,
   anyLabel,
   buckets,
+  initialNegate,
   empty,
 }: {
   field: string;
   anyLabel: string | null;
   buckets: { label: ReactNode; value: string }[];
+  initialNegate?: boolean;
   empty: string;
 }) {
   const query = useAppStore((s) => s.query);
@@ -62,13 +64,13 @@ export function SelectMenuItems({
   return (
     <>
       {anyLabel !== null && (
-        <button onClick={() => toggleSelectAny(field)}>
+        <button onClick={() => toggleSelectAny(field, initialNegate)}>
           {anyLabel}
           <span className="menu-check">{isAnyPicked(query, field) ? "✓" : ""}</span>
         </button>
       )}
       {buckets.map((b) => (
-        <button key={b.value} onClick={() => toggleSelectFilter(field, b.value)}>
+        <button key={b.value} onClick={() => toggleSelectFilter(field, b.value, initialNegate)}>
           {b.label}
           <span className="menu-check">{isPicked(query, field, b.value) ? "✓" : ""}</span>
         </button>

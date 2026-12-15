@@ -4,6 +4,7 @@ import type { FileEntry } from "../../ipc";
 import { labelsSetStars, labelsToggleTag } from "../../ipc";
 import { titleWithChord } from "../../registry/keybindings";
 import { filesBehind, useAppStore, useSelectedEntry } from "../../state/store";
+import { collectionTags, matchingTags } from "./tags";
 import { useLabelsStore } from "./store";
 import { TagDot, type TagFill } from "./TagDot";
 
@@ -47,11 +48,11 @@ function TagToggles({ entry }: { entry: FileEntry }) {
   const labels = useLabelsStore((s) => s.labels);
   const selection = useAppStore((s) => s.selection);
   const [draft, setDraft] = useState("");
-  const known = useMemo(() => {
-    const all = new Set<string>();
-    for (const e of entries) for (const t of labels[e.path]?.tags ?? []) all.add(t);
-    return [...all].sort((a, b) => a.localeCompare(b));
-  }, [entries, labels]);
+  const known = useMemo(
+    () => collectionTags(entries, labels).sort((a, b) => a.localeCompare(b)),
+    [entries, labels],
+  );
+  const matches = matchingTags(known, draft);
   // The whole selection when the shown image is part of it, else the shown image alone.
   const targets = useMemo(() => {
     if (!selection.includes(entry.path)) return [entry];
@@ -72,14 +73,17 @@ function TagToggles({ entry }: { entry: FileEntry }) {
 
   return (
     <div className="info-tags">
-      {known.map((t) => {
+      {matches.map((t) => {
         const fill = fillOf(t);
         return (
           <button
             key={t}
             className={`tag-toggle ${fill}`}
             title={fill === "all" ? `remove ${t}` : `add ${t}`}
-            onClick={() => void toggle(t)}
+            onClick={() => {
+              setDraft("");
+              void toggle(t);
+            }}
           >
             <TagDot tag={t} fill={fill} />
             {t}
@@ -90,6 +94,7 @@ function TagToggles({ entry }: { entry: FileEntry }) {
         className="tag-new"
         value={draft}
         placeholder="+ tag"
+        title="Tab completes the first match. Enter adds the typed tag."
         autoComplete="off"
         spellCheck={false}
         onChange={(e) => setDraft(e.target.value)}
@@ -98,6 +103,11 @@ function TagToggles({ entry }: { entry: FileEntry }) {
           if (e.key === "Escape") {
             setDraft("");
             e.currentTarget.blur();
+          }
+          if (e.key === "Tab" && !e.shiftKey && draft.trim() && matches[0] && draft !== matches[0]) {
+            e.preventDefault();
+            setDraft(matches[0]);
+            return;
           }
           const tag = draft.trim();
           if (e.key !== "Enter" || tag === "") return;
