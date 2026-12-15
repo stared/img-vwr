@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerTestViews } from "../test/views";
 
 import { useDevelopStore } from "./develop";
-import { restoreSession } from "./session";
+import { restoreSession, startSessionPersistence } from "./session";
 import { initialState, useAppStore } from "./store";
 
 registerTestViews();
@@ -33,6 +33,23 @@ afterEach(() => {
 });
 
 describe("restoreSession", () => {
+  it("shows the filmstrip by default and remembers a collapsed filmstrip", () => {
+    vi.stubGlobal("window", new EventTarget());
+    expect(useAppStore.getState().filmstripVisible).toBe(true);
+    const stop = startSessionPersistence();
+    try {
+      useAppStore.getState().toggleFilmstrip();
+      window.dispatchEvent(new Event("pagehide"));
+    } finally {
+      stop();
+    }
+    useAppStore.setState(initialState);
+    restoreSession();
+    expect(useAppStore.getState().filmstripVisible).toBe(false);
+    useAppStore.getState().toggleFilmstrip();
+    expect(useAppStore.getState().filmstripVisible).toBe(true);
+  });
+
   it("restores pinned sections and removes duplicate IDs", () => {
     stored.set(KEY, JSON.stringify({ pinnedPanels: ["loupe", "histogram", "loupe"] }));
     restoreSession();

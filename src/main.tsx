@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client";
 
 import App from "./App";
 import { GalleryGrid, noGroups } from "./components/gallery/GalleryGrid";
-import { DarkroomGallery } from "./components/gallery/DarkroomGallery";
+import { DarkroomGallery, FilmstripToggle } from "./components/gallery/DarkroomGallery";
 import { DarkroomKnobs, GridKnobs } from "./components/gallery/viewKnobs";
 import { registerBuiltinCommands, registerSortCommands } from "./commands/builtin";
 import { registerCopyCommands } from "./commands/copy";
@@ -62,6 +62,7 @@ registerView({
   zoomable: true,
   stacks: true,
   Knobs: DarkroomKnobs,
+  StatusControl: FilmstripToggle,
 });
 
 registerBuiltinCommands();

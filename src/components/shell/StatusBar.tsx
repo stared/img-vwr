@@ -18,7 +18,9 @@ export function StatusBar() {
   const stacking = useAppStore((s) => s.stacking);
   const siblings = entry && stacking ? siblingsOf(allEntries, entry) : [];
 
-  const looking = viewMode === "viewer" || getView(galleryLayout)?.zoomable === true;
+  const view = getView(galleryLayout);
+  const looking = viewMode === "viewer" || view?.zoomable === true;
+  const StatusControl = viewMode === "gallery" && total > 0 ? view?.StatusControl : undefined;
 
   const totalText = status === "loading" ? `${total}…` : `${total}`;
   const countText =
@@ -33,6 +35,7 @@ export function StatusBar() {
             ? scope.path
             : `${scope.sourceId} · ${scope.label}`}
       </span>
+      {StatusControl && <StatusControl />}
       <span className="status-right">
         {entry && <PhotoBadges path={entry.path} place="status" />}
         {entry && <span>{pairedName(entry, siblings)}</span>}

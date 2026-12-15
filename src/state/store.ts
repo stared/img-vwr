@@ -118,6 +118,7 @@ export interface AppState {
   query: Query;
   findOpen: boolean;
   sidebarVisible: boolean;
+  filmstripVisible: boolean;
   activePanelId: string;
   paletteOpen: boolean;
   /** Command id the palette should open in argument-collect mode for. */
@@ -199,6 +200,7 @@ interface AppActions {
   clearFilters: () => void;
   setFindOpen: (open: boolean) => void;
   toggleSidebar: () => void;
+  toggleFilmstrip: () => void;
   /** Re-selecting the active icon collapses the sidebar. */
   setActivePanel: (id: string) => void;
   setPaletteOpen: (open: boolean) => void;
@@ -252,6 +254,7 @@ export const initialState: AppState = {
   query: defaultQuery,
   findOpen: false,
   sidebarVisible: true,
+  filmstripVisible: true,
   activePanelId: "folders",
   paletteOpen: false,
   shortcutsOpen: false,
@@ -603,6 +606,8 @@ export const useAppStore = create<AppState & AppActions>()((set, get) => ({
   clearFilters: () => set({ ...withQuery(get(), withoutFilters(get().query)), findOpen: false }),
 
   setFindOpen: (open) => set({ findOpen: open }),
+
+  toggleFilmstrip: () => set((s) => ({ filmstripVisible: !s.filmstripVisible })),
 
   toggleSidebar: () => set({ sidebarVisible: !get().sidebarVisible }),
 

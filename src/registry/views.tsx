@@ -12,6 +12,8 @@ export interface GalleryView {
   stacks: boolean;
   /** The view's own settings, under its row in the view menu; null when it has none. */
   Knobs: ComponentType | null;
+  /** A view-specific control that stays accessible in the status bar. */
+  StatusControl?: ComponentType;
 }
 
 const registry = new Map<string, GalleryView>();

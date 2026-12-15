@@ -22,6 +22,7 @@ interface SavedSession {
   gridColumns: number;
   inspectorVisible: boolean;
   sidebarVisible: boolean;
+  filmstripVisible: boolean;
   activePanelId: string;
   panelFolds: Record<string, boolean>;
   panelOrder: string[];
@@ -51,6 +52,7 @@ function snapshot(): SavedSession {
     gridColumns: s.gridColumns,
     inspectorVisible: s.inspectorVisible,
     sidebarVisible: s.sidebarVisible,
+    filmstripVisible: s.filmstripVisible,
     activePanelId: s.activePanelId,
     panelFolds: s.panelFolds,
     panelOrder: s.panelOrder,
@@ -165,6 +167,7 @@ export function restoreSession(): boolean {
     stackLead: oneOf(o.stackLead, ["jpg", "raw"] as const) ? o.stackLead : app.stackLead,
     gridColumns: isNum(o.gridColumns) ? o.gridColumns : app.gridColumns,
     inspectorVisible: isBool(o.inspectorVisible) ? o.inspectorVisible : app.inspectorVisible,
+    filmstripVisible: isBool(o.filmstripVisible) ? o.filmstripVisible : app.filmstripVisible,
     sidebarVisible: isBool(o.sidebarVisible) ? o.sidebarVisible : app.sidebarVisible,
     activePanelId: isString(o.activePanelId) ? o.activePanelId : app.activePanelId,
     panelFolds:
