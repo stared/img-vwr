@@ -1,0 +1,114 @@
+name: Desktop releases
+
+on:
+  push:
+    tags: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: universal-apple-darwin
+            bundles: dmg
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bundles: deb,appimage
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Linux packaging dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf xdg-utils libssl-dev libxdo-dev libfuse2t64
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+
+      - name: Package installers
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          BUNDLES: ${{ matrix.bundles }}
+        run: |
+          # Override the local app-only bundle setting. Tauri also runs pnpm build.
+          options=()
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            printf '{"version":"%s"}\n' "${BASH_REMATCH[1]}" > release.json
+            options+=(--config "$PWD/release.json")
+          fi
+          pnpm tauri build --ci --target "$TARGET" --bundles "$BUNDLES" "${options[@]}" -- --locked
+
+          # Require every requested format, including both Linux packages.
+          bundle="src-tauri/target/$TARGET/release/bundle"
+          mkdir installers
+          case "$RUNNER_OS" in
+            macOS) cp "$bundle"/dmg/*.dmg installers/ ;;
+            Windows) cp "$bundle"/nsis/*.exe installers/ ;;
+            Linux) cp "$bundle"/deb/*.deb "$bundle"/appimage/*.AppImage installers/ ;;
+          esac
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.target }}
+          path: installers/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: installers
+      - name: Publish all installers together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd installers
+          sha256sum * > ../SHA256SUMS
+          flags=()
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${flags[@]}" \
+            --title "imgvwr $GITHUB_REF_NAME" \
+            --notes "macOS (Apple Silicon and Intel) — .dmg
+          Windows (x64) — setup.exe
+          Linux (x64) — .AppImage or .deb
+
+          These builds have no publisher signature or Apple notarization. RAW development, face detection and copying files to the clipboard currently require macOS." \
+            * ../SHA256SUMS
