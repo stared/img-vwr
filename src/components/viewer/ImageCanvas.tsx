@@ -34,6 +34,16 @@ interface Point2 {
   y: number;
 }
 
+// Fast edits need no indicator. Slow renders share one overlay outside the controls.
+function RenderMarker() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 350);
+    return () => clearTimeout(timer);
+  }, []);
+  return visible ? <span className="canvas-marker" role="status">rendering…</span> : null;
+}
+
 function QuickPreview({ path, name }: { path: string; name: string }) {
   const thumb = useAppStore((s) => s.thumbs[path]);
   const crop = useAppStore((s) => s.crops[path]);
@@ -440,7 +450,7 @@ export function ImageCanvas() {
         </div>
       )}
       {developed && session !== null && (session.rendering || session.detailing) && (
-        <span className="canvas-marker">rendering…</span>
+        <RenderMarker key={entry.path} />
       )}
       <ImageCaption entry={entry} />
       {/* The 1:1 detail is drawn on top of the preview, not instead of it, so panning never blanks. */}

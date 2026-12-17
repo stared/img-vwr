@@ -55,16 +55,14 @@ export function DevelopHistogram({ histogram }: { histogram: Histogram | null })
   return (
     <div className="develop-histogram">
       <canvas ref={ref} className="info-canvas" width={WIDTH} height={HEIGHT} />
-      {histogram !== null && (
-        <div className="develop-clipping">
-          <span title="Pixels crushed to pure black">
-            ▼ {percent(histogram.clippedShadows)}%
-          </span>
-          <span title="Pixels blown to pure white">
-            ▲ {percent(histogram.clippedHighlights)}%
-          </span>
-        </div>
-      )}
+      <div className="develop-clipping">
+        <span title="Pixels crushed to pure black">
+          ▼ {histogram ? percent(histogram.clippedShadows) + "%" : "—"}
+        </span>
+        <span title="Pixels blown to pure white">
+          ▲ {histogram ? percent(histogram.clippedHighlights) + "%" : "—"}
+        </span>
+      </div>
     </div>
   );
 }

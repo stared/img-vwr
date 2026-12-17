@@ -118,23 +118,20 @@ export function DevelopPanel() {
   };
 
   return (
-    <div className="develop-panel">
+    <div className="develop-panel" aria-busy={session.rendering}>
       <div className="develop-toolbar">
-        <div className="develop-actions">
-          <label className="develop-preview">
-            <input type="checkbox" checked={comparing} onChange={toggleComparing} />
-            Preview original
-          </label>
-          <button
-            className="develop-reset"
-            disabled={untouched}
-            onClick={() => void reset()}
-            title="Put every control back to what this image opened with"
-          >
-            Reset
-          </button>
-        </div>
-        {session.rendering && <div className="develop-status" role="status">Updating preview…</div>}
+        <label className="develop-preview">
+          <input type="checkbox" checked={comparing} onChange={toggleComparing} />
+          Preview original
+        </label>
+        <button
+          className="develop-reset"
+          disabled={untouched}
+          onClick={() => void reset()}
+          title="Put every control back to what this image opened with"
+        >
+          Reset
+        </button>
       </div>
 
       {autoError && <p className="develop-error" role="alert">{autoError}</p>}

@@ -29,18 +29,11 @@
 .develop-toolbar {
   padding: 8px;
   border-bottom: 1px solid var(--border-faint);
-}
-
-.develop-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-}
-
-.develop-actions .develop-toggle {
-  margin: 0;
 }
 
 .develop-preview {
@@ -55,13 +48,6 @@
   margin: 0;
   min-height: 24px;
   padding: 2px 6px;
-}
-
-.develop-status {
-  padding-top: 6px;
-  color: var(--text-dim);
-  font-size: 10px;
-  min-height: 20px;
 }
 
 .develop-panel .develop-toggle,
