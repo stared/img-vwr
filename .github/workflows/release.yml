@@ -100,13 +100,20 @@ jobs:
         run: |
           cd installers
           sha256sum * > ../SHA256SUMS
-          flags=()
+          title="imgvwr $GITHUB_REF_NAME"
+          flags=(--generate-notes)
+          intro=""
+          if [[ "$GITHUB_REF_NAME" == v0.5.0 ]]; then
+            title+=" — First Public Release"
+            flags=()
+            intro="Browse a folder, rate and tag your favorites, then adjust them in Darkroom and export JPEG or PNG copies. Your originals stay untouched."$'\n\n'
+          fi
           if [[ ! "$GITHUB_REF_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             flags+=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${flags[@]}" \
-            --title "imgvwr $GITHUB_REF_NAME" \
-            --notes "macOS (Apple Silicon and Intel) — .dmg
+          gh release create "$GITHUB_REF_NAME" --verify-tag "${flags[@]}" \
+            --title "$title" \
+            --notes "${intro}macOS (Apple Silicon and Intel) — .dmg
           Windows (x64) — setup.exe
           Linux (x64) — .AppImage or .deb
 

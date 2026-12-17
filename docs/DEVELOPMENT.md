@@ -34,8 +34,8 @@ it also regenerates automatically on every dev run.
 
 ## Publishing a release
 
-Push a new tag on the commit you want to ship. For example, to publish version 0.1.0, run
-`git tag v0.1.0` followed by `git push origin v0.1.0`.
+Push a new tag on the commit you want to ship. For example, to publish version 0.5.1, run
+`git tag v0.5.1` followed by `git push origin v0.5.1`.
 
 [Desktop releases](https://github.com/stared/img-vwr/actions/workflows/release.yml)
 builds all three platforms in parallel. Once all succeed, the workflow creates a GitHub Release with four downloads and a `SHA256SUMS` file. Tags like `v1.2.3` or `1.2.3` set the packaged version for that build. Other tags create prereleases using the version in `src-tauri/tauri.conf.json`.

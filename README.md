@@ -2,6 +2,8 @@
 
 Browse a folder of photos, pick your favorites, and edit them without changing the originals. Use **Grid** to see a whole shoot or **Darkroom** to check focus and compare photos one at a time.
 
+[What’s new in v0.5.0 — First Public Release](CHANGELOG.md)
+
 ## Download and install
 
 Open [GitHub Releases](https://github.com/stared/img-vwr/releases) and expand **Assets** under the release you want. Choose the file for your computer. The **Source code** archives are for developers.
