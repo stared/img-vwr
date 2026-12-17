@@ -171,7 +171,9 @@ pub fn request_thumbnails(
     paths: Vec<String>,
     epoch: u64,
 ) {
-    service.request(&app, paths, epoch);
+    // Even cache hits stat both the original and the cache file.
+    let service = Arc::clone(&service);
+    tauri::async_runtime::spawn_blocking(move || service.request(&app, paths, epoch));
 }
 
 /// Computed from the cached thumbnail, not the original.

@@ -101,31 +101,42 @@ impl ThumbnailService {
         if cache_file.exists() {
             return Ok(cache_file);
         }
-        let ext = Path::new(path)
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.to_ascii_lowercase())
-            .unwrap_or_default();
         let webp = self
-            .thumbnail_bytes(path, &ext)?
+            .thumbnail_bytes(path)?
             .ok_or_else(|| format!("no decoder can produce pixels for {path}"))?;
         write_atomically(&cache_file, &webp).map_err(|e| e.to_string())?;
         Ok(cache_file)
     }
 
     /// None = no Rust pipeline at all (AVIF): the caller serves the original for the webview to decode.
-    fn thumbnail_bytes(&self, path: &str, ext: &str) -> Result<Option<Vec<u8>>, String> {
+    fn thumbnail_bytes(&self, path: &str) -> Result<Option<Vec<u8>>, String> {
+        let ext = Path::new(path)
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .unwrap_or_default();
+        let ext = ext.as_str();
+        // Preserve magic-based detection for mislabeled images without reading an entire
+        // RAW into memory just to discover that the scene plugin needs its path.
+        if self.registry.find(ext, &[]).is_none() {
+            let magic = imgvwr_core::scene::read_magic(Path::new(path)).map_err(|e| e.to_string())?;
+            if self.registry.find(ext, &magic).is_none() {
+                return self.scene_thumbnail(path, ext);
+            }
+        }
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
         match imgvwr_core::make_thumbnail(ext, &bytes, &self.registry, THUMB_MAX_EDGE) {
             Ok(webp) => Ok(Some(webp)),
-            Err(ThumbError::Codec(CodecError::Unsupported)) => {
-                if self.scenes.supports(ext) {
-                    thumbnail_via_develop(&self.scenes, Path::new(path), THUMB_MAX_EDGE).map(Some)
-                } else {
-                    Ok(None)
-                }
-            }
+            Err(ThumbError::Codec(CodecError::Unsupported)) => self.scene_thumbnail(path, ext),
             Err(e) => Err(e.to_string()),
+        }
+    }
+
+    fn scene_thumbnail(&self, path: &str, ext: &str) -> Result<Option<Vec<u8>>, String> {
+        if self.scenes.supports(ext) {
+            thumbnail_via_develop(&self.scenes, Path::new(path), THUMB_MAX_EDGE).map(Some)
+        } else {
+            Ok(None)
         }
     }
 
@@ -140,13 +151,7 @@ impl ThumbnailService {
     }
 
     fn generate(&self, app: &AppHandle, path: &str, cache_file: &Path, epoch: u64) {
-        let ext = Path::new(path)
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.to_ascii_lowercase())
-            .unwrap_or_default();
-
-        let result = self.thumbnail_bytes(path, &ext).and_then(|bytes| match bytes {
+        let result = self.thumbnail_bytes(path).and_then(|bytes| match bytes {
             Some(webp) => write_atomically(cache_file, &webp)
                 .map(|()| cache_file.to_path_buf())
                 .map_err(|e| e.to_string()),
@@ -204,6 +209,24 @@ fn emit_failed(app: &AppHandle, path: &str, error: &str, epoch: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn header_probe_preserves_mislabeled_images_and_original_fallback() {
+        let tmp = tempfile::tempdir().unwrap();
+        let service = ThumbnailService::new(
+            tmp.path().join("thumbs"),
+            Arc::new(SceneRegistry::new(vec![])),
+        )
+        .unwrap();
+        let path = tmp.path().join("image.nef");
+        let name = path.to_str().unwrap();
+        std::fs::write(&path, b"unknown").unwrap();
+        assert!(service.thumbnail_bytes(name).unwrap().is_none());
+        image::DynamicImage::new_rgb8(4, 4)
+            .save_with_format(&path, image::ImageFormat::Png)
+            .unwrap();
+        assert!(service.thumbnail_bytes(name).unwrap().is_some());
+    }
 
     #[test]
     fn epoch_bump_invalidates_older_requests() {

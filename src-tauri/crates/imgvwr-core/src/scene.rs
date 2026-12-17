@@ -254,7 +254,7 @@ fn warmth(rgb: [f32; 3]) -> f32 {
     safe_ratio(rgb[0], rgb[2]).ln()
 }
 
-fn read_magic(path: &Path) -> Result<Vec<u8>, SceneError> {
+pub fn read_magic(path: &Path) -> Result<Vec<u8>, SceneError> {
     use std::io::Read as _;
     let mut file = std::fs::File::open(path).map_err(|e| SceneError::Open(e.to_string()))?;
     let mut magic = [0u8; 16];
