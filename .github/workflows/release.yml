@@ -63,14 +63,31 @@ jobs:
             printf '{"version":"%s"}\n' "${BASH_REMATCH[1]}" > release.json
             options+=(--config "$PWD/release.json")
           fi
-          pnpm tauri build --ci --target "$TARGET" --bundles "$BUNDLES" "${options[@]}" -- --locked
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # ort-sys 2.0.0-rc.10 assumes a fixed Cargo OUT_DIR depth. Depending on
+            # Cargo it copies DirectML.dll relative to release/ or release/build/.
+            output="target/$TARGET/release"
+            mkdir -p "src-tauri/$output"/{deps,examples,build/deps,build/examples}
+            pnpm tauri build --ci --target "$TARGET" --no-bundle "${options[@]}" -- --locked
+            dll="src-tauri/$output/build/DirectML.dll"
+            if [[ ! -f "$dll" ]]; then dll="src-tauri/$output/DirectML.dll"; fi
+            cp -L "$dll" src-tauri/DirectML.dll
+            echo '{"bundle":{"resources":["DirectML.dll"]}}' > runtime.json
+            pnpm tauri bundle --ci --target "$TARGET" --bundles "$BUNDLES" "${options[@]}" --config "$PWD/runtime.json"
+          else
+            pnpm tauri build --ci --target "$TARGET" --bundles "$BUNDLES" "${options[@]}" -- --locked
+          fi
 
           # Require every requested format, including both Linux packages.
           bundle="src-tauri/target/$TARGET/release/bundle"
           mkdir installers
           case "$RUNNER_OS" in
             macOS) cp "$bundle"/dmg/*.dmg installers/ ;;
-            Windows) cp "$bundle"/nsis/*.exe installers/ ;;
+            Windows)
+              7z l "$bundle"/nsis/*.exe > installer-list.txt
+              grep -iF DirectML.dll installer-list.txt
+              cp "$bundle"/nsis/*.exe installers/
+              ;;
             Linux) cp "$bundle"/deb/*.deb "$bundle"/appimage/*.AppImage installers/ ;;
           esac
 
