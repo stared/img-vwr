@@ -50,7 +50,7 @@ function useDevelopSession() {
       close();
       return;
     }
-    void open(path);
+    open(path);
   }, [path, open, close]);
 }
 

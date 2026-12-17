@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DevelopSettings, DevelopState } from "../ipc";
 import {
@@ -20,6 +20,7 @@ import {
   previewEdge,
   regionsDiffer,
   visibleRegion,
+  useDevelopStore,
   type Session,
 } from "./develop";
 import type { Preset } from "../ipc";
@@ -402,5 +403,117 @@ describe("nextCaption", () => {
     expect(nextCaption("briefly")).toBe("always");
     expect(nextCaption("always")).toBe("off");
     expect(nextCaption("off")).toBe("briefly");
+  });
+});
+
+const native = vi.hoisted(() => ({
+  developPresets: async () => [],
+  developState: vi.fn(),
+  developRender: vi.fn(),
+  developSave: vi.fn(),
+  developFocusPoint: vi.fn(),
+}));
+
+vi.mock("../ipc", async (original) => ({
+  ...await original<typeof import("../ipc")>(),
+  api: native,
+}));
+
+describe("Darkroom navigation", () => {
+  const state = useDevelopStore.getState;
+  const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    native.developState.mockResolvedValue(session().info);
+    native.developRender.mockResolvedValue({ token: 1 });
+    native.developSave.mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    state().close();
+    useDevelopStore.setState({ warm: {} });
+    vi.resetAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("skips intermediate cold opens at ten steps per second and restores the edited start", async () => {
+    state().open("start");
+    await tick(200);
+    state().setParam("exposure", 1);
+    await tick();
+    const edited = state().session?.frame;
+    native.developState.mockClear();
+    native.developRender.mockClear();
+    for (let i = 1; i <= 10; i++) {
+      state().open(String(i));
+      await tick(100);
+    }
+    expect(native.developState.mock.calls).toEqual([["1"]]);
+    await tick(60);
+    expect(native.developState.mock.calls).toEqual([["1"], ["10"]]);
+    expect(native.developRender.mock.calls.map(([path]) => path)).toEqual(["10"]);
+    state().open("start");
+    expect(state().session?.settings.params.exposure).toBe(1);
+    expect(state().session?.frame).toBe(edited);
+    expect(native.developState).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps warm JPEGs through a burst and fills in the histogram on stopping", async () => {
+    state().open("a");
+    await tick(200);
+    state().prefetch(["b", "c", "d"]);
+    await tick();
+    expect(native.developFocusPoint).not.toHaveBeenCalled();
+    for (const path of ["b", "c", "d", "c"]) {
+      state().open(path);
+      expect(state().session?.path).toBe(path);
+      await tick(100);
+    }
+    expect(state().session?.frame).toBeNull();
+    await tick(60);
+    expect(state().session?.frame?.token).toBe(1);
+    expect(native.developState).toHaveBeenCalledTimes(4);
+  });
+
+  it("joins a pending neighbour decode and abandons the rest of the queue", async () => {
+    state().open("a");
+    await tick(200);
+    let resolve!: (info: DevelopState) => void;
+    native.developState.mockReturnValueOnce(new Promise<DevelopState>((done) => { resolve = done; }));
+    state().prefetch(["b", "c"]);
+    state().open("b");
+    resolve(session({}, { needsRender: true }).info);
+    await tick();
+    expect(state().session?.path).toBe("b");
+    expect(state().session?.frame?.token).toBe(1);
+    expect(native.developState.mock.calls).toEqual([["a"], ["b"]]);
+    expect(native.developRender).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores an earlier render even after going back to the same RAW", async () => {
+    native.developState.mockResolvedValue(session({}, { needsRender: true }).info);
+    let finish!: (frame: { token: number }) => void;
+    native.developRender.mockReturnValueOnce(new Promise((done) => { finish = done; }));
+    state().open("a");
+    await tick();
+    state().open("b");
+    state().open("a");
+    await tick(200);
+    finish({ token: 99 });
+    await tick();
+    expect(state().session?.frame?.token).toBe(1);
+  });
+
+  it("does not start a deferred open or a late focus render after close", async () => {
+    state().open("a");
+    await tick(200);
+    native.developFocusPoint.mockResolvedValue([0.5, 0.5]);
+    state().requestLoupe(200);
+    state().open("b");
+    state().open("c");
+    state().close();
+    await tick(300);
+    expect(native.developState.mock.calls).toEqual([["a"], ["b"]]);
+    expect(native.developRender).toHaveBeenCalledTimes(1);
+    expect(state().session).toBeNull();
   });
 });

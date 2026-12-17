@@ -38,13 +38,14 @@ export function DevelopLoupe() {
     aimed && shown
       ? loupeRegion(aimed, shown, Math.round(side * devicePixelRatio))
       : null;
+  const navigating = useDevelopStore((s) => s.navigating);
   const needs =
-    session !== null &&
+    !navigating && session !== null && session.frame !== null && !session.rendering &&
     (frame === null || want === null || !loupeCovers(frame.region, want));
   useEffect(() => {
     if (!needs) return;
     requestLoupe(Math.round(side * devicePixelRatio));
-  }, [needs, aimed, side, requestLoupe]);
+  }, [needs, session?.path, aimed, side, requestLoupe]);
 
   return (
     <div ref={boxRef} className={aiming ? "develop-loupe aiming" : "develop-loupe"}>

@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { developFrameUrl, fileUrl } from "../../ipc";
+import { effectiveDims } from "../../state/derived";
+import { isRawEntry } from "../../state/stacks";
+import { CroppedThumb } from "../gallery/CroppedThumb";
+import { api, developFrameUrl, fileUrl, isLocal } from "../../ipc";
 import {
   ASPECT_CHOICES,
   drawn,
@@ -31,6 +34,28 @@ interface Point2 {
   y: number;
 }
 
+function QuickPreview({ path, name }: { path: string; name: string }) {
+  const thumb = useAppStore((s) => s.thumbs[path]);
+  const crop = useAppStore((s) => s.crops[path]);
+  const meta = useAppStore((s) => s.meta[path]);
+  const dims = meta && effectiveDims(meta);
+  if (!thumb) return (
+    <p className="canvas-waiting">
+      <span className="canvas-waiting-name">{name}</span>
+      <span className="canvas-waiting-note">loading…</span>
+    </p>
+  );
+  return (
+    <div className="viewer-preview">
+      {crop && dims ? (
+        <CroppedThumb src={fileUrl(thumb)} alt="" crop={crop} frame={dims.width / dims.height} />
+      ) : (
+        <img src={fileUrl(thumb)} alt="" draggable={false} />
+      )}
+    </div>
+  );
+}
+
 export function ImageCanvas() {
   const entries = useVisibleEntries();
   const index = useAppStore((s) => s.selectedIndex);
@@ -41,7 +66,11 @@ export function ImageCanvas() {
   const pan = useAppStore((s) => s.viewerPan);
   const entry = useSelectedEntry();
 
-  const session = useDevelopStore((s) => s.session);
+  const session = useDevelopStore((s) => s.session?.path === entry?.path ? s.session : null);
+  const directPath = useDevelopStore((s) => s.directPath);
+  const navigating = useDevelopStore((s) => s.navigating);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  useLayoutEffect(() => setLoaded(null), [entry?.path]);
   const requestRender = useDevelopStore((s) => s.requestRender);
   const requestDetail = useDevelopStore((s) => s.requestDetail);
   const clearDetail = useDevelopStore((s) => s.clearDetail);
@@ -82,39 +111,47 @@ export function ImageCanvas() {
     return () => observer.disconnect();
   }, [winResized, requestRender]);
 
-  // Preload neighbours so arrow-key navigation has no white flash.
-  useEffect(() => {
-    if (index === null) return;
-    for (const neighbour of [entries[index - 1], entries[index + 1]]) {
-      if (neighbour) new Image().src = fileUrl(neighbour.path);
-    }
-  }, [entries, index]);
-
-  // Prefetch only after this image's own frame settles, and after every frame — resizes drop the warm cache.
   const prefetch = useDevelopStore((s) => s.prefetch);
-  const settled = session?.path === entry?.path ? (session?.frame?.token ?? null) : null;
-  // Mostly ahead in the direction of travel, nearest first; one step back comes early.
   const step = useRef(1);
   const lastIndex = useRef(index);
-  if (index !== null && lastIndex.current !== null && index !== lastIndex.current) {
-    step.current = index > lastIndex.current ? 1 : -1;
-  }
-  lastIndex.current = index;
   useEffect(() => {
-    if (index === null || settled === null) return;
+    if (index !== null && lastIndex.current !== null && index !== lastIndex.current) {
+      step.current = index > lastIndex.current ? 1 : -1;
+    }
+    lastIndex.current = index;
+  }, [index]);
+
+  const stripVisible = useAppStore((s) => s.viewMode === "gallery" && s.filmstripVisible);
+  const settled = !navigating && !!session?.frame && !session.rendering && !session.dirty;
+  useEffect(() => {
+    if (index === null || !entry || (isLocal(entry.path) && !settled)) return;
     const d = step.current;
-    const near = [d, -d, 2 * d, 3 * d, 4 * d, -2 * d]
-      .map((k) => entries[index + k])
-      .filter((e) => e !== undefined)
-      .map((e) => e.path);
-    prefetch(near);
-  }, [entries, index, settled, prefetch]);
+    // Leave room for the current full-size raster in the native cache.
+    const offsets = isRawEntry(entry) ? [d, -d, 2 * d, 3 * d, 4 * d, -2 * d] : [d, -d, 2 * d];
+    const near = offsets.map((k) => entries[index + k]).filter((e) => e !== undefined);
+    for (const neighbour of near.slice(0, 2)) {
+      if (!isRawEntry(neighbour)) new Image().src = fileUrl(neighbour.path);
+    }
+    if (!settled) return;
+    prefetch(near.filter((e) => isLocal(e.path)).map((e) => e.path));
+
+    // With no filmstrip, keep a second of fast stepping covered by small thumbnails.
+    if (!stripVisible) {
+      const { thumbs, thumbErrors, epoch } = useAppStore.getState();
+      const missing: string[] = [];
+      for (let i = -2; i <= 10; i++) {
+        const path = entries[index + i * d]?.path;
+        if (path && isLocal(path) && !(path in thumbs) && !(path in thumbErrors)) missing.push(path);
+      }
+      if (missing.length) void api.requestThumbnails(missing, epoch);
+    }
+  }, [entries, index, entry, settled, prefetch, stripVisible]);
 
   // Past what the preview resolves, develop just the visible region at full sensor resolution.
   const frameForDetail = session?.frame ?? null;
   const detail = session?.detail ?? null;
   useEffect(() => {
-    if (!session || !frameForDetail || !view || canvas.width === 0) return;
+    if (navigating || !session || !frameForDetail || !view || canvas.width === 0) return;
     const image = displayedSize(session.info, session.settings.crop);
     if (!needsDetail(view, frameForDetail, image)) {
       clearDetail();
@@ -131,7 +168,7 @@ export function ImageCanvas() {
       : null;
     if (already && !regionsDiffer(region, already)) return;
     requestDetail(region, Math.round(Math.max(canvas.width, canvas.height) * devicePixelRatio));
-  }, [session, frameForDetail, detail, view, canvas, requestDetail, clearDetail]);
+  }, [navigating, session, frameForDetail, detail, view, canvas, requestDetail, clearDetail]);
 
   const handleWheel = (e: React.WheelEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -288,12 +325,10 @@ export function ImageCanvas() {
     );
   }
 
-  const developed =
-    session !== null &&
-    session.path === entry.path &&
-    needsDevelopedFrame(session);
-  const frame = developed ? session.frame : null;
-  const src = frame !== null ? developFrameUrl(frame.token) : developed ? null : fileUrl(entry.path);
+  const pending = isLocal(entry.path) && !session && directPath !== entry.path;
+  const developed = needsDevelopedFrame(session);
+  const frame = developed && session ? session.frame : null;
+  const src = frame ? developFrameUrl(frame.token) : pending || developed ? null : fileUrl(entry.path);
 
   // The viewport works in real image pixels; the transform must undo the preview frame's own downscale.
   const shown =
@@ -312,17 +347,6 @@ export function ImageCanvas() {
         return ` translate(${cx}%, ${cy}%) rotate(${-crop.angle}deg) translate(${-cx}%, ${-cy}%)`;
       })()
     : "";
-
-  if (src === null) {
-    return (
-      <div ref={containerRef} className="viewer-canvas">
-        <p className="canvas-waiting">
-          <span className="canvas-waiting-name">{entry.name}</span>
-          <span className="canvas-waiting-note">developing…</span>
-        </p>
-      </div>
-    );
-  }
 
   return (
     <div
@@ -345,29 +369,33 @@ export function ImageCanvas() {
         useAppStore.getState().setImageMenu({ x: e.clientX, y: e.clientY });
       }}
     >
-      <img
-        key={entry.path}
-        src={src}
-        alt={entry.name}
-        onLoad={(e) =>
-          imageLoaded({
-            // Report the real image size, not the downscaled preview's.
-            width: shown ? shown.width : e.currentTarget.naturalWidth,
-            height: shown ? shown.height : e.currentTarget.naturalHeight,
-          })
-        }
-        // An evicted frame token errors; ask again rather than leave a black canvas.
-        onError={() => {
-          if (frame !== null) frameLost();
-        }}
-        draggable={false}
-        style={{
-          transform: view
-            ? `translate(${view.tx}px, ${view.ty}px) scale(${view.scale * previewScale})${turn}`
-            : undefined,
-          visibility: view ? "visible" : "hidden",
-        }}
-      />
+      {(!src || loaded !== entry.path) && <QuickPreview path={entry.path} name={entry.name} />}
+      {src && (
+        <img
+          key={entry.path}
+          src={src}
+          alt={entry.name}
+          onLoad={(e) => {
+            setLoaded(entry.path);
+            imageLoaded({
+              // Report the real image size, not the downscaled preview's.
+              width: shown ? shown.width : e.currentTarget.naturalWidth,
+              height: shown ? shown.height : e.currentTarget.naturalHeight,
+            });
+          }}
+          // An evicted frame token errors; ask again rather than leave a black canvas.
+          onError={() => {
+            if (frame !== null) frameLost();
+          }}
+          draggable={false}
+          style={{
+            transform: view
+              ? `translate(${view.tx}px, ${view.ty}px) scale(${view.scale * previewScale})${turn}`
+              : undefined,
+            visibility: view ? "visible" : "hidden",
+          }}
+        />
+      )}
       {cropping && view !== null && img !== null && session !== null && (() => {
         const c =
           drag?.kind === "draw"

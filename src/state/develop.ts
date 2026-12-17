@@ -91,7 +91,11 @@ interface DevelopStore {
 
   /** Set while `open` is awaiting a slow first decode of a raw file. */
   opening: string | null;
-  open: (path: string) => Promise<void>;
+  /** The webview can still try a file when the native developer cannot open it. */
+  directPath: string | null;
+  open: (path: string) => void;
+  /** Pause speculative work and detail requests while the selection is moving. */
+  navigating: boolean;
   close: () => void;
   /** Warm neighbours, nearest first (a raw open is ~2 s against ~20 ms to re-render), strictly after the image on screen has its frame. */
   prefetch: (paths: string[]) => void;
@@ -234,26 +238,11 @@ export function nextPreset(
 /** Module state, not store state: a rendering detail the UI never displays. */
 let currentEdge = 1600;
 
-/** Below what the backend holds open (OPEN_SCENES), so warming never evicts the image on screen. */
-const WARM_LIMIT = 6;
+// Longer than the 100 ms between clicks at ten photos per second.
+const NAVIGATION_IDLE_MS = 150;
 
 /** Viewed images kept ready to show again; frames only, ~1 MB each, the backend's raws are not held for them. */
 const VISITED_KEPT = 30;
-
-/** Sharpest point per photograph and settings: measured while warming neighbours, kept for going back. */
-const focusCache = new Map<string, { settings: string; at: Promise<{ x: number; y: number }> }>();
-
-function focusOf(path: string, settings: DevelopSettings): Promise<{ x: number; y: number }> {
-  const key = JSON.stringify(settings);
-  const hit = focusCache.get(path);
-  if (hit?.settings === key) return hit.at;
-  const at = api.developFocusPoint(path, settings).then(
-    ([x, y]) => ({ x, y }),
-    () => ({ x: 0.5, y: 0.5 }),
-  );
-  focusCache.set(path, { settings: key, at });
-  return at;
-}
 
 /** One place, so an image installed from the warm cache is in exactly the state a slow open produces. */
 function sessionFor(path: string, info: DevelopState, frame: DevelopFrame | null): Session {
@@ -275,8 +264,13 @@ function sessionFor(path: string, info: DevelopState, frame: DevelopFrame | null
 }
 
 export const useDevelopStore = create<DevelopStore>((set, get) => {
+  // A path alone cannot distinguish A → B → A when an old render finishes late.
+  let visit = 0;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+
   /** Renders the session's current settings, coalescing; every result is checked against the live session before applying. */
   async function pump(): Promise<void> {
+    const ticket = visit;
     const start = get().session;
     if (!start || start.rendering) return;
 
@@ -294,7 +288,7 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
     );
 
     const now = get().session;
-    if (!now || now.path !== path) return; // navigated away mid-render
+    if (!now || ticket !== visit) return;
 
     if (result.ok) {
       set({
@@ -321,67 +315,94 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
   let wanted: string[] = [];
   let visited: string[] = [];
   let warming = false;
-  /** The loupe size last asked for; neighbours' loupes are developed at it. */
-  let loupeEdge: number | null = null;
 
   /** Keep what is on screen for going back, if it is exactly what the settings produce. */
   function remember(s: Session): void {
     const d = get();
-    if (s.dirty || s.rendering || s.error !== null || s.overlay !== "none") return;
+    if (s.dirty || s.error !== null || s.overlay !== "none") return;
     if (d.cropping || d.comparing) return; // the frame is not the settings' own
-    if (s.frame === null && needsDevelopedFrame(s)) return;
+    if ((s.rendering || !s.frame) && needsDevelopedFrame(s)) return;
     const info =
       s.settings === s.info.settings ? s.info : { ...s.info, settings: s.settings, edited: true };
     const loupe =
       s.loupeFrame !== null && d.loupeAt !== null && !d.loupeAimedByUser
         ? { at: d.loupeAt, ...s.loupeFrame }
         : null;
-    visited = [s.path, ...visited.filter((p) => p !== s.path)].slice(0, VISITED_KEPT);
-    set({ warm: { ...d.warm, [s.path]: { info, frame: s.frame, loupe } } });
+    visited = [s.path, ...visited.filter((p) => p !== s.path)];
+    const expired = visited.length > VISITED_KEPT ? visited.pop() : undefined;
+    const warm = expired
+      ? Object.fromEntries(Object.entries(d.warm).filter(([p]) => p !== expired))
+      : { ...d.warm };
+    warm[s.path] = { info, frame: s.rendering ? null : s.frame, loupe };
+    set({ warm });
   }
 
-  /** One at a time: these renders share a thread pool with the one the user is watching. */
+  // Selection can catch up with prefetch. Share that decode instead of opening the file twice.
+  const loading = new Map<string, Promise<Warm>>();
+  function prepare(path: string): Promise<Warm> {
+    const pending = loading.get(path);
+    if (pending) return pending;
+    const task = api.developState(path).then(async (info): Promise<Warm> => {
+      // Foreground rendering uses pump so controls are available as soon as the file opens.
+      const preload = get().opening !== path && wanted.includes(path);
+      let frame = null;
+      if (preload && needsDevelopedFrame(sessionFor(path, info, null))) {
+        const edge = currentEdge;
+        const preview = await api.developRender(path, info.settings, edge, "none", FULL_REGION)
+          .catch(() => null);
+        if (edge === currentEdge) frame = preview;
+      }
+      return { info, frame, loupe: null };
+    }).finally(() => loading.delete(path));
+    loading.set(path, task);
+    return task;
+  }
+
   async function warmUp(): Promise<void> {
     if (warming) return;
     warming = true;
     try {
-      for (;;) {
-        const session = get().session;
-        // Never ahead of the image on screen, including mid-drag; the canvas asks again after every frame.
-        if (!session || session.rendering || session.dirty || session.frame === null) return;
-        const path = wanted.find((p) => p !== session.path && !(p in get().warm));
-        if (path === undefined) return;
-
-        const warmed = await api.developState(path).then(
-          async (info): Promise<Warm> => ({
-            info,
-            // A plain JPEG with no edit is shown by the webview from the file itself.
-            frame: needsDevelopedFrame(sessionFor(path, info, null))
-              ? await api.developRender(path, info.settings, currentEdge, "none", FULL_REGION)
-              : null,
-            // The scene is open now, so the sharpest point and its loupe cost only themselves.
-            loupe: await warmLoupe(path, info),
-          }),
-          () => null,
-        );
-        if (warmed) set({ warm: { ...get().warm, [path]: warmed } });
-        // A file with no develop plugin must not be retried on every step.
-        else wanted = wanted.filter((p) => p !== path);
+      while (wanted.length) {
+        const { session, warm, navigating } = get();
+        if (navigating || !session || session.rendering || session.dirty) return;
+        const path = wanted.find((p) => p !== session.path && !warm[p]);
+        if (!path) return;
+        try {
+          const ready = await prepare(path);
+          if (wanted.includes(path) && get().session?.path !== path && !get().warm[path]) {
+            set({ warm: { ...get().warm, [path]: ready } });
+          }
+        } catch {
+          wanted = wanted.filter((p) => p !== path);
+        }
       }
     } finally {
       warming = false;
     }
   }
 
-  async function warmLoupe(path: string, info: DevelopState): Promise<Warm["loupe"]> {
-    const at = await focusOf(path, info.settings);
-    if (loupeEdge === null) return null;
-    const wide = Math.round(loupeEdge * LOUPE_MARGIN);
-    const region = loupeRegion(at, displayedSize(info, info.settings.crop), wide);
-    return api.developRender(path, info.settings, wide, "none", region).then(
-      (frame) => ({ at, frame, region }),
-      () => null,
-    );
+  function install(path: string, ready: Warm) {
+    const { info, frame, loupe } = ready;
+    set({
+      opening: null,
+      session: {
+        ...sessionFor(path, info, frame),
+        loupeFrame: loupe && { frame: loupe.frame, region: loupe.region },
+      },
+      loupeAt: loupe?.at ?? null,
+    });
+    // Neutral JPEGs display directly. Their histogram can wait until navigation settles.
+    if (!frame && (!get().navigating || needsDevelopedFrame(get().session))) void pump();
+  }
+
+  async function loadSelected(path: string, ticket: number) {
+    try {
+      const ready = await prepare(path);
+      if (ticket === visit) install(path, ready);
+    } catch {
+      // Unsupported files (e.g. AVIF) are displayed directly by the webview.
+      if (ticket === visit) set({ opening: null, directPath: path });
+    }
   }
 
   /** Sliders move immediately, pixels catch up; persisting is fire-and-forget, never blocking the drag. */
@@ -420,53 +441,47 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
     cropChoice: "original",
     cropPortrait: false,
     opening: null,
-
+    directPath: null,
     warm: {},
 
-    open: async (path) => {
-      const leaving = get().session;
-      if (leaving?.path === path) return;
-      if (leaving) remember(leaving);
-      if (get().cropping) set({ cropping: false, cropWas: null });
-      if (get().loupeAt !== null) set({ loupeAt: null, loupeAimedByUser: false });
+    navigating: false,
+    open: (path) => {
+      const { session, opening, navigating } = get();
+      if (session?.path === path || opening === path) return;
+      const ticket = ++visit;
+      if (session) remember(session);
+      wanted = [];
       refetched = null;
+      clearTimeout(idleTimer);
+      const { [path]: ready, ...rest } = get().warm;
+      set({
+        navigating: true,
+        warm: rest,
+        session: null,
+        opening: path,
+        directPath: null,
+        cropping: false,
+        cropWas: null,
+        loupeAt: null,
+        loupeAimedByUser: false,
+      });
 
-      // Taken out of the warm cache on the way past, so a later edit is never shadowed by a stale copy.
-      const warmed = get().warm[path];
-      if (warmed) {
-        const rest = Object.fromEntries(Object.entries(get().warm).filter(([p]) => p !== path));
-        const { loupe } = warmed;
-        set({
-          warm: rest,
-          opening: null,
-          session: {
-            ...sessionFor(path, warmed.info, warmed.frame),
-            loupeFrame: loupe && { frame: loupe.frame, region: loupe.region },
-          },
-          ...(loupe && { loupeAt: loupe.at }),
-        });
-        // No pump: the warm frame is exactly what one would produce.
-        return;
-      }
-
-      set({ opening: path, session: null });
-      try {
-        const info = await api.developState(path);
-        // A slow open must not install itself over an image the user has navigated on from.
-        if (get().opening !== path) return;
-        set({ opening: null, session: sessionFor(path, info, null) });
-        void pump();
-      } catch (error) {
-        if (get().opening !== path) return;
-        set({ opening: null, session: null });
-        // Not every file has a develop plugin (AVIF); the viewer shows the file directly.
-        void error;
-      }
+      // The first step starts immediately. During a burst only the final cold step runs.
+      const defer = navigating && !ready && !loading.has(path);
+      if (ready) install(path, ready);
+      else if (!defer) void loadSelected(path, ticket);
+      idleTimer = setTimeout(() => {
+        if (ticket !== visit) return;
+        set({ navigating: false });
+        if (defer) void loadSelected(path, ticket);
+        const current = get().session;
+        if (current && !current.frame && !current.error && !current.rendering) void pump();
+      }, NAVIGATION_IDLE_MS);
     },
 
     prefetch: (paths) => {
-      wanted = paths.slice(0, WARM_LIMIT);
-      // Forget what is neither nearby nor recently viewed; a token whose pixels the backend dropped re-develops once (`frameLost`).
+      if (get().navigating) return;
+      wanted = paths;
       const warm = get().warm;
       const near = Object.fromEntries(
         Object.entries(warm).filter(([p]) => wanted.includes(p) || visited.includes(p)),
@@ -475,7 +490,14 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
       void warmUp();
     },
 
-    close: () => set({ session: null, opening: null }),
+    close: () => {
+      ++visit;
+      clearTimeout(idleTimer);
+      wanted = [];
+      const session = get().session;
+      if (session) remember(session);
+      set({ session: null, opening: null, directPath: null, navigating: false });
+    },
 
     setParam: (key, value) => {
       const session = get().session;
@@ -524,6 +546,7 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
     },
 
     requestDetail: (region, maxEdge) => {
+      const ticket = visit;
       const session = get().session;
       if (!session || session.detailing) return;
       const { path, settings, overlay } = session;
@@ -532,7 +555,8 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
         (detail) => {
           const now = get().session;
           // Only install it if it still describes the image on screen under the settings that produced it.
-          if (!now || now.path !== path || now.settings !== settings) {
+          if (ticket !== visit) return;
+          if (!now || now.path !== path || now.settings !== settings || now.overlay !== overlay) {
             if (now) set({ session: { ...now, detailing: false } });
             return;
           }
@@ -540,7 +564,7 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
         },
         () => {
           const now = get().session;
-          if (now) set({ session: { ...now, detailing: false } });
+          if (now && ticket === visit) set({ session: { ...now, detailing: false } });
         },
       );
     },
@@ -703,21 +727,24 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
     setCaption: (caption) => set({ caption }),
 
     requestLoupe: (edge) => {
-      loupeEdge = edge;
+      const ticket = visit;
       const session = get().session;
       if (!session || session.louping) return;
       const { path, settings, overlay } = session;
       const image = displayedSize(session.info, settings.crop);
       set({ session: { ...session, louping: true } });
 
-      // The default aim (sharpest region) is a fact about the photograph, measured once — usually already, while it was a neighbour.
-      const aim =
-        get().loupeAt !== null
-          ? Promise.resolve(get().loupeAt as { x: number; y: number })
-          : focusOf(path, settings);
+      const point = get().loupeAt;
+      const aim = point
+        ? Promise.resolve(point)
+        : api.developFocusPoint(path, settings).then(
+            ([x, y]) => ({ x, y }),
+            () => ({ x: 0.5, y: 0.5 }),
+          );
 
       void aim
         .then(async (at) => {
+          if (ticket !== visit) return null;
           // Wider than the window, so the next small movement costs nothing.
           const wide = Math.round(edge * LOUPE_MARGIN);
           const region = loupeRegion(at, image, wide);
@@ -725,10 +752,12 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
           return { at, frame, region };
         })
         .then(
-          ({ at, frame, region }) => {
+          (result) => {
+            if (!result || ticket !== visit) return;
+            const { at, frame, region } = result;
             const now = get().session;
             // Only install it if it still describes the image on screen under the settings that produced it.
-            if (!now || now.path !== path || now.settings !== settings) {
+            if (!now || now.path !== path || now.settings !== settings || now.overlay !== overlay) {
               if (now) set({ session: { ...now, louping: false } });
               return;
             }
@@ -738,7 +767,7 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
           },
           () => {
             const now = get().session;
-            if (now) set({ session: { ...now, louping: false } });
+            if (now && ticket === visit) set({ session: { ...now, louping: false } });
           },
         );
     },
@@ -755,6 +784,7 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
     requestRender: (maxEdge) => {
       if (maxEdge === currentEdge) return;
       currentEdge = maxEdge;
+      wanted = [];
       // Warm frames were developed for the old viewport size; dropping them re-warms at this one.
       if (Object.keys(get().warm).length > 0) set({ warm: {} });
       const session = get().session;
