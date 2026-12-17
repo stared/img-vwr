@@ -406,17 +406,26 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
   }
 
   /** Sliders move immediately, pixels catch up; persisting is fire-and-forget, never blocking the drag. */
-  function change(next: DevelopSettings): void {
+  function change(next: DevelopSettings, render = true): void {
     const session = get().session;
     if (!session) return;
-    set({ session: { ...session, settings: next, dirty: true } });
+    set({ session: { ...session, settings: next, dirty: session.dirty || render } });
     void api.developSave(session.path, next).catch(() => {
       const now = get().session;
       if (now && now.path === session.path) {
         set({ session: { ...now, error: "could not save this edit" } });
       }
     });
-    void pump();
+    if (render) void pump();
+  }
+
+  // While cropping, the canvas turns one uncropped preview. Only perspective
+  // corrections change its pixels. Keep saving the live crop for the filmstrip.
+  function changeCrop(session: Session, crop: Crop): void {
+    const prev = session.settings.crop;
+    const render = !get().cropping || prev.vertical !== crop.vertical ||
+      prev.horizontal !== crop.horizontal || prev.focal !== crop.focal;
+    change({ ...session.settings, crop }, render);
   }
 
   return {
@@ -615,27 +624,29 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
     },
 
     setCropping: (cropping) => {
-      // Leaving by any route keeps what is on screen; only Escape (cancelCrop) restores cropWas.
-      set({ cropping, cropWas: cropping ? (get().session?.settings.crop ?? null) : null });
-      // Entering shows the whole frame and leaving shows the crop again — both directions need a render.
+      const { session } = get();
+      if (!session || cropping === get().cropping) return;
+      // Mark the transition dirty even if the previous preview is still in flight.
+      set({
+        cropping,
+        cropWas: cropping ? session.settings.crop : null,
+        session: { ...session, dirty: true, detail: null, loupeFrame: null },
+      });
       void pump();
     },
 
     cancelCrop: () => {
       const { cropping, cropWas, session } = get();
-      if (!cropping) return;
-      if (cropWas !== null && session !== null) {
-        change({ ...session.settings, crop: cropWas });
-      }
+      if (!cropping || !session || !cropWas) return;
       set({ cropping: false, cropWas: null });
-      void pump();
+      change({ ...session.settings, crop: cropWas });
     },
 
     // Every route to a crop lands here and is fitted first — a crop outside the frame renders as a smeared border.
     setCrop: (crop) => {
       const session = get().session;
       if (!session) return;
-      change({ ...session.settings, crop: fitted(crop, frameAspect(session.info)) });
+      changeCrop(session, fitted(crop, frameAspect(session.info)));
     },
 
     setCropChoice: (id) => {
@@ -646,7 +657,7 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
       const aspect = frameAspect(session.info);
       // Applied at once, not only to the next drag.
       const ratio = ratioOf(choice, aspect, get().cropPortrait);
-      change({ ...session.settings, crop: withRatio(session.settings.crop, ratio, aspect) });
+      changeCrop(session, withRatio(session.settings.crop, ratio, aspect));
     },
 
     toggleCropOrientation: () => {
@@ -659,19 +670,13 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
       const crop = session.settings.crop;
       // A free crop still turns: it stands the shape it has on end rather than doing nothing.
       const ratio = choice ? ratioOf(choice, aspect, portrait) : null;
-      change({
-        ...session.settings,
-        crop: withRatio(crop, ratio ?? 1 / ratioIn(crop, aspect), aspect),
-      });
+      changeCrop(session, withRatio(crop, ratio ?? 1 / ratioIn(crop, aspect), aspect));
     },
 
     straighten: (angle) => {
       const session = get().session;
       if (!session) return;
-      change({
-        ...session.settings,
-        crop: straightened(session.settings.crop, angle, frameAspect(session.info)),
-      });
+      changeCrop(session, straightened(session.settings.crop, angle, frameAspect(session.info)));
     },
 
     setKeystone: (keystone) => {

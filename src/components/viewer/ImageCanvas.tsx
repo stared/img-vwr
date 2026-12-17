@@ -161,7 +161,7 @@ export function ImageCanvas() {
   const frameForDetail = session?.frame ?? null;
   const detail = session?.detail ?? null;
   useEffect(() => {
-    if (navigating || !session || !frameForDetail || !view || canvas.width === 0) return;
+    if (cropping || navigating || !session || !frameForDetail || !view || canvas.width === 0) return;
     const image = displayedSize(session.info, session.settings.crop);
     if (!needsDetail(view, frameForDetail, image)) {
       clearDetail();
@@ -178,7 +178,7 @@ export function ImageCanvas() {
       : null;
     if (already && !regionsDiffer(region, already)) return;
     requestDetail(region, Math.round(Math.max(canvas.width, canvas.height) * devicePixelRatio));
-  }, [navigating, session, frameForDetail, detail, view, canvas, requestDetail, clearDetail]);
+  }, [cropping, navigating, session, frameForDetail, detail, view, canvas, requestDetail, clearDetail]);
 
   const handleWheel = (e: React.WheelEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -336,7 +336,7 @@ export function ImageCanvas() {
   }
 
   const pending = isLocal(entry.path) && !session && directPath !== entry.path;
-  const developed = needsDevelopedFrame(session);
+  const developed = session !== null && (cropping || needsDevelopedFrame(session));
   const frame = developed && session ? session.frame : null;
   const src = frame ? developFrameUrl(frame.token) : pending || developed ? null : fileUrl(entry.path);
 
@@ -418,19 +418,27 @@ export function ImageCanvas() {
           height: c.height * img.height * view.scale,
         };
         return (
-          <div className="viewer-crop" style={box}>
-            <span className="viewer-crop-third down" style={{ left: "33.333%" }} />
-            <span className="viewer-crop-third down" style={{ left: "66.667%" }} />
-            <span className="viewer-crop-third across" style={{ top: "33.333%" }} />
-            <span className="viewer-crop-third across" style={{ top: "66.667%" }} />
-            {HANDLES.map((handle) => (
-              <span
-                key={handle}
-                className={`viewer-crop-handle ${handle}`}
-                onPointerDown={handleGrab(handle)}
-              />
-            ))}
-          </div>
+          <>
+            <div className="viewer-crop-shade" style={{
+              borderTopWidth: Math.max(0, Math.min(canvas.height, box.top)),
+              borderRightWidth: Math.max(0, Math.min(canvas.width, canvas.width - box.left - box.width)),
+              borderBottomWidth: Math.max(0, Math.min(canvas.height, canvas.height - box.top - box.height)),
+              borderLeftWidth: Math.max(0, Math.min(canvas.width, box.left)),
+            }} />
+            <div className="viewer-crop" style={box}>
+              <span className="viewer-crop-third down" style={{ left: "33.333%" }} />
+              <span className="viewer-crop-third down" style={{ left: "66.667%" }} />
+              <span className="viewer-crop-third across" style={{ top: "33.333%" }} />
+              <span className="viewer-crop-third across" style={{ top: "66.667%" }} />
+              {HANDLES.map((handle) => (
+                <span
+                  key={handle}
+                  className={`viewer-crop-handle ${handle}`}
+                  onPointerDown={handleGrab(handle)}
+                />
+              ))}
+            </div>
+          </>
         );
       })()}
       {gridlines && view !== null && img !== null && (
@@ -450,11 +458,11 @@ export function ImageCanvas() {
         </div>
       )}
       {developed && session !== null && (session.rendering || session.detailing) && (
-        <RenderMarker key={entry.path} />
+        <RenderMarker />
       )}
       <ImageCaption entry={entry} />
       {/* The 1:1 detail is drawn on top of the preview, not instead of it, so panning never blanks. */}
-      {developed && detail !== null && view !== null && (
+      {!cropping && developed && detail !== null && view !== null && (
         <img
           className="viewer-detail"
           src={developFrameUrl(detail.token)}

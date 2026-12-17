@@ -82,12 +82,19 @@
   color: var(--text-faint);
 }
 
+/* Bound the dimmed area to the viewport, including when WebKit composites a rotation. */
+.viewer-crop-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 0 solid rgba(0, 0, 0, 0.55);
+}
+
 .viewer-crop {
   position: absolute;
   /* Only the handles take the pointer; a press inside the box is a press on the picture. */
   pointer-events: none;
   border: 1px solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
 }
 
 .viewer-crop-third {

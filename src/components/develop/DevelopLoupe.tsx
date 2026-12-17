@@ -39,8 +39,9 @@ export function DevelopLoupe() {
       ? loupeRegion(aimed, shown, Math.round(side * devicePixelRatio))
       : null;
   const navigating = useDevelopStore((s) => s.navigating);
+  const cropping = useDevelopStore((s) => s.cropping);
   const needs =
-    !navigating && session !== null && session.frame !== null && !session.rendering &&
+    !cropping && !navigating && session !== null && session.frame !== null && !session.rendering &&
     (frame === null || want === null || !loupeCovers(frame.region, want));
   useEffect(() => {
     if (!needs) return;

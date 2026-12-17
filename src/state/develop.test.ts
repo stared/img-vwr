@@ -435,6 +435,54 @@ describe("Darkroom navigation", () => {
     vi.useRealTimers();
   });
 
+  it("rotates the preview locally and renders the final crop once", async () => {
+    state().open("photo");
+    await tick(200);
+    state().setCropping(true);
+    await tick();
+    native.developRender.mockClear();
+    for (let i = 1; i <= 100; i++) {
+      state().straighten(i / 10);
+      await tick();
+    }
+    const crop = state().session?.settings.crop;
+    expect(crop?.angle).toBe(10);
+    expect(native.developRender).not.toHaveBeenCalled();
+    expect(native.developSave).toHaveBeenLastCalledWith("photo", expect.objectContaining({ crop }));
+    state().setCropping(false);
+    await tick();
+    expect(native.developRender).toHaveBeenCalledTimes(1);
+    expect(native.developRender.mock.calls[0]?.[1].crop).toEqual(crop);
+  });
+
+  it("renders perspective changes during cropping and restores the original on cancel", async () => {
+    state().open("photo");
+    await tick(200);
+    state().setCropping(true);
+    await tick();
+    native.developRender.mockClear();
+    state().straighten(4);
+    state().setKeystone({ vertical: 3, horizontal: 0 });
+    await tick();
+    expect(native.developRender.mock.calls[0]?.[1].crop).toEqual({ ...FULL_CROP, vertical: 3 });
+    state().cancelCrop();
+    await tick();
+    expect(state().cropping).toBe(false);
+    expect(state().session?.settings.crop).toEqual(FULL_CROP);
+    expect(native.developRender).toHaveBeenCalledTimes(2);
+  });
+
+  it("finishes a crop even if the whole-frame render is still running", async () => {
+    state().open("photo");
+    await tick(200);
+    native.developRender.mockClear();
+    state().setCropping(true);
+    state().straighten(-6);
+    state().setCropping(false);
+    await tick();
+    expect(native.developRender.mock.calls.map(([, settings]) => settings.crop.angle)).toEqual([0, -6]);
+  });
+
   it("skips intermediate cold opens at ten steps per second and restores the edited start", async () => {
     state().open("start");
     await tick(200);
