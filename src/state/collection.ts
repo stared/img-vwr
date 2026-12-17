@@ -48,15 +48,18 @@ export function scanBatchArrived(
   return done ? { ...grown, status: "loaded" as const } : grown;
 }
 
-/** Merges a rescan: unchanged entries keep identity and position, new ones append (sort lives in the query, index walkers stay valid), size/mtime changes drop the cached thumb. */
+/** Path-keyed results that become invalid when a file is replaced or deleted. */
+export interface FileCaches {
+  thumbs: Record<string, string>;
+  thumbErrors: Record<string, string>;
+  meta: Record<string, ImageMeta>;
+}
+
+/** A rescan preserves unchanged entries by identity and appends new files in scan order. */
 export function folderRescanned(
-  state: {
-    entries: FileEntry[];
-    thumbs: Record<string, string>;
-    thumbErrors: Record<string, string>;
-  },
+  state: FileCaches & { entries: FileEntry[] },
   scanned: FileEntry[],
-): Partial<CollectionTransition & Pick<typeof state, "thumbs" | "thumbErrors">> {
+): Partial<CollectionTransition & FileCaches> {
   const found = new Map(scanned.map((e) => [e.path, e]));
   const kept: FileEntry[] = [];
   const drop = new Set<string>();
@@ -81,15 +84,19 @@ export function folderRescanned(
   // Returns {} on no change so no consumer re-renders while a watched folder is quiet.
   if (added.length === 0 && drop.size === 0) return {};
 
+  return { entries: [...kept, ...added], ...invalidateFiles(state, drop) };
+}
+
+export function invalidateFiles(state: FileCaches, drop: Set<string>): FileCaches {
   return {
-    entries: [...kept, ...added],
     thumbs: without(state.thumbs, drop),
+    meta: without(state.meta, drop),
     thumbErrors: without(state.thumbErrors, drop),
   };
 }
 
 /** A record with some keys taken out; the same record when none were. */
-export function without<T>(record: Record<string, T>, drop: Set<string>): Record<string, T> {
+function without<T>(record: Record<string, T>, drop: Set<string>): Record<string, T> {
   if (drop.size === 0) return record;
   return Object.fromEntries(Object.entries(record).filter(([key]) => !drop.has(key)));
 }

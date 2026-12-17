@@ -12,7 +12,7 @@ import { StatusBar } from "./components/shell/StatusBar";
 import { useGlobalKeybindings } from "./components/shell/useGlobalKeybindings";
 import { ImageViewer } from "./components/viewer/ImageViewer";
 import { getView } from "./registry/views";
-import { api, events, isLocal } from "./ipc";
+import { api, events, isLocal, type FileEntry } from "./ipc";
 import { executeCommand } from "./registry/commands";
 import { useDevelopStore } from "./state/develop";
 import { restoreSession, startSessionPersistence } from "./state/session";
@@ -25,13 +25,18 @@ function useFolderMeta() {
   const status = useAppStore((s) => s.status);
   const entries = useAppStore((s) => s.entries);
   const epoch = useAppStore((s) => s.epoch);
-  const askedFor = useRef<number | null>(null);
+  // Rescans preserve unchanged entry objects. New and replaced files get fresh reads.
+  const asked = useRef(new WeakSet<FileEntry>());
   useEffect(() => {
     if (scope?.kind !== "folder" || status !== "loaded") return;
-    if (askedFor.current === epoch) return;
-    askedFor.current = epoch;
-    const missing = entries.filter((e) => !useAppStore.getState().meta[e.path]).map((e) => e.path);
-    if (missing.length > 0) void api.requestMeta(missing, epoch);
+    const pending = asked.current;
+    const fresh = entries.filter((e) => !pending.has(e));
+    if (!fresh.length) return;
+    for (const e of fresh) pending.add(e);
+    void api.requestMeta(fresh.map((e) => e.path), epoch).catch((error) => {
+      for (const e of fresh) pending.delete(e);
+      console.warn("Requesting folder metadata failed", error);
+    });
   }, [scope, status, entries, epoch]);
 }
 

@@ -27,6 +27,7 @@ import {
   scopeLoading,
   sortForScope,
   sourceLoaded,
+  type FileCaches,
   type FolderStatus,
   type Scope,
 } from "./collection";
@@ -68,19 +69,15 @@ export type GalleryLayout = string;
 export type { FolderStatus, Scope } from "./collection";
 export { scanBatchArrived, sortForScope } from "./collection";
 
-export interface AppState {
+export interface AppState extends FileCaches {
   scope: Scope | null;
   entries: FileEntry[];
   status: FolderStatus;
   error: string | null;
   /** Folder generation; thumbnail events from older epochs are ignored. */
   epoch: number;
-  /** path → absolute cache-file path, filled as thumbnail events stream in. */
-  thumbs: Record<string, string>;
-  thumbErrors: Record<string, string>;
   /** folder path → direct image count, streamed from background counting. */
   dirCounts: Record<string, number>;
-  meta: Record<string, ImageMeta>;
   /** path → stored develop crop, for miniatures; absent = whole frame. */
   crops: Record<string, Crop>;
   inspectorVisible: boolean;
@@ -280,35 +277,30 @@ export const initialState: AppState = {
   viewerFitted: true,
 };
 
-function withThumb(
-  state: Pick<AppState, "thumbs" | "epoch">,
-  path: string,
-  cacheFile: string,
-  epoch: number,
-): Partial<AppState> | null {
-  if (epoch !== state.epoch) return null;
-  return { thumbs: { ...state.thumbs, [path]: cacheFile } };
-}
-
-function withThumbError(
-  state: Pick<AppState, "thumbErrors" | "epoch">,
-  path: string,
-  error: string,
-  epoch: number,
-): Partial<AppState> | null {
-  if (epoch !== state.epoch) return null;
-  return { thumbErrors: { ...state.thumbErrors, [path]: error } };
+// A folder can change while a batch is in flight, without changing its epoch.
+const byPath = new WeakMap<FileEntry[], Map<string, FileEntry>>();
+function filesByPath(entries: FileEntry[]) {
+  let files = byPath.get(entries);
+  if (!files) {
+    files = new Map(entries.map((e) => [e.path, e]));
+    byPath.set(entries, files);
+  }
+  return files;
 }
 
 function withMetaBatch(
-  state: Pick<AppState, "meta" | "epoch">,
+  state: Pick<AppState, "meta" | "epoch" | "entries">,
   items: MetaEntry[],
   epoch: number,
 ): Partial<AppState> | null {
   if (epoch !== state.epoch || items.length === 0) return null;
   const meta = { ...state.meta };
+  const files = filesByPath(state.entries);
   for (const item of items) {
-    meta[item.path] = item.meta;
+    const file = files.get(item.path);
+    if (file?.size === item.meta.fileSize && file.modifiedMs === item.meta.modifiedMs) {
+      meta[item.path] = item.meta;
+    }
   }
   return { meta };
 }
@@ -348,6 +340,31 @@ let scanFlushTimer: ReturnType<typeof setTimeout> | null = null;
 const META_FLUSH_MS = 400;
 let metaBuffer: { epoch: number; items: MetaEntry[] } | null = null;
 let metaFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+// A burst of cache hits should copy the thumbnail maps and notify the grid once per frame.
+type ThumbMap = "thumbs" | "thumbErrors";
+function thumbnailQueue(key: ThumbMap) {
+  const pending = new Map<string, { file: FileEntry; value: string; epoch: number }>();
+  function flush() {
+    const state = useAppStore.getState();
+    const files = filesByPath(state.entries);
+    const updates: Record<string, string> = {};
+    for (const [path, { file, value, epoch }] of pending) {
+      // Ignore files replaced or deleted before this frame.
+      if (epoch === state.epoch && files.get(path) === file) updates[path] = value;
+    }
+    pending.clear();
+    if (Object.keys(updates).length) useAppStore.setState({ [key]: { ...state[key], ...updates } });
+  }
+  return (path: string, value: string, epoch: number) => {
+    const state = useAppStore.getState();
+    if (epoch !== state.epoch) return;
+    const file = filesByPath(state.entries).get(path);
+    if (!file) return;
+    if (!pending.size) requestAnimationFrame(flush);
+    pending.set(path, { file, value, epoch });
+  };
+}
 
 export const useAppStore = create<AppState & AppActions>()((set, get) => ({
   ...initialState,
@@ -430,15 +447,8 @@ export const useAppStore = create<AppState & AppActions>()((set, get) => ({
     }
   },
 
-  thumbReady: (path, cacheFile, epoch) => {
-    const next = withThumb(get(), path, cacheFile, epoch);
-    if (next) set(next);
-  },
-
-  thumbFailed: (path, error, epoch) => {
-    const next = withThumbError(get(), path, error, epoch);
-    if (next) set(next);
-  },
+  thumbReady: thumbnailQueue("thumbs"),
+  thumbFailed: thumbnailQueue("thumbErrors"),
 
   // Counts are keyed by absolute path, so they can't go stale — no epoch guard.
   dirCountReady: (path, count) => set({ dirCounts: { ...get().dirCounts, [path]: count } }),

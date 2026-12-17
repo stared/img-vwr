@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import type { ImageMeta } from "../../ipc";
-import { api } from "../../ipc";
 import type { Dims } from "../../state/derived";
 import { effectiveDims, takenMs } from "../../state/derived";
 import { activeFormats, isPicked } from "../../state/query";
@@ -163,23 +162,20 @@ function CountList({
 
 export function StatsPanel() {
   const entries = useVisibleEntries();
-  const allEntries = useAppStore((s) => s.entries);
-  const remote = useAppStore((s) => s.scope?.kind === "source");
   const status = useAppStore((s) => s.status);
-  const epoch = useAppStore((s) => s.epoch);
   const meta = useAppStore((s) => s.meta);
   const query = useAppStore((s) => s.query);
   const toggleFormatFilter = useAppStore((s) => s.toggleFormatFilter);
   const toggleSelectFilter = useAppStore((s) => s.toggleSelectFilter);
   const toggleRangeFilter = useAppStore((s) => s.toggleRangeFilter);
 
-  // getState() keeps `meta` out of the deps so arriving batches don't re-fire requests already in flight.
-  useEffect(() => {
-    if (status !== "loaded" || remote || allEntries.length === 0) return;
-    const have = useAppStore.getState().meta;
-    const missing = allEntries.filter((e) => !(e.path in have)).map((e) => e.path);
-    if (missing.length > 0) void api.requestMeta(missing, epoch);
-  }, [status, remote, allEntries, epoch]);
+  // These histograms stay the same as EXIF batches arrive.
+  const files = useMemo(() => ({
+    totalBytes: entries.reduce((sum, e) => sum + e.size, 0),
+    formats: formatCounts(entries),
+    modified: toTimeHistogram(timeBuckets(entries.map((e) => e.modifiedMs), 48)),
+    sizes: log2Bins(entries.map((e) => e.size), formatBytes),
+  }), [entries]);
 
   const stats = useMemo(() => {
     const metas = entries
@@ -191,18 +187,14 @@ export function StatsPanel() {
     const taken = metas.map(takenMs).filter((t): t is number => t !== null);
     return {
       read: metas.length,
-      totalBytes: entries.reduce((sum, e) => sum + e.size, 0),
-      formats: formatCounts(entries),
       taken: toTimeHistogram(timeBuckets(taken, 48)),
       noTaken: metas.length - taken.length,
-      modified: toTimeHistogram(timeBuckets(entries.map((e) => e.modifiedMs), 48)),
       cameras: cameraCounts(metas),
       noCamera: metas.filter((m) => !m.exif?.camera).length,
       orientation: orientationSplit(dims),
       aspects: aspectBuckets(dims),
       // 3 bins per octave keeps e.g. 3024 and 4032 distinguishable.
       edges: log2Bins(dims.map((d) => Math.max(d.width, d.height)), (n) => String(Math.round(n)), 3),
-      sizes: log2Bins(entries.map((e) => e.size), formatBytes),
     };
   }, [entries, meta]);
 
@@ -242,7 +234,7 @@ export function StatsPanel() {
         <p className="stats-summary">
           {entries.length} images
           {/* Some sources (Reddit) don't report file sizes at all. */}
-          {stats.totalBytes > 0 && <> · {formatBytes(stats.totalBytes)}</>}
+          {files.totalBytes > 0 && <> · {formatBytes(files.totalBytes)}</>}
           {reading && (
             <span className="stats-progress">
               {" "}
@@ -253,7 +245,7 @@ export function StatsPanel() {
       </Section>
       <Histogram
         title="format"
-        buckets={stats.formats}
+        buckets={files.formats}
         onSelect={(b) => {
           if (b.value !== undefined) toggleFormatFilter(b.value);
         }}
@@ -268,7 +260,7 @@ export function StatsPanel() {
       />
       <ColumnChart
         title="modified"
-        histogram={stats.modified}
+        histogram={files.modified}
         onSelect={selectRange("modified")}
         isActive={rangeActive("modified")}
       />
@@ -294,7 +286,7 @@ export function StatsPanel() {
       />
       <ColumnChart
         title="file size"
-        histogram={stats.sizes}
+        histogram={files.sizes}
         onSelect={selectRange("size")}
         isActive={rangeActive("size")}
       />

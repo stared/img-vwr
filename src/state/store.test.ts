@@ -435,6 +435,7 @@ describe("folderRescanned", () => {
   });
   const state = (entries: ReturnType<typeof file>[], thumbs = {}, thumbErrors = {}) => ({
     entries,
+    meta: {},
     thumbs: thumbs as Record<string, string>,
     thumbErrors: thumbErrors as Record<string, string>,
   });

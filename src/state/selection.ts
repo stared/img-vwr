@@ -2,7 +2,7 @@ import type { FileEntry } from "../ipc";
 import { getView } from "../registry/views";
 import type { Query } from "./query";
 import { siblingsOf, stackKeyOf, stackKeyOfPath } from "./stacks";
-import { without } from "./collection";
+import { invalidateFiles, type FileCaches } from "./collection";
 import type { AppState } from "./store";
 import { visibleOf } from "./visible";
 
@@ -191,17 +191,13 @@ function reselected(
 
 /** Applied the moment a delete returns (the watcher reports later and finds nothing to do); deleting the lead lands on whatever takes its place. */
 export function withDeleted(
-  state: VisibleInputs & Pick<AppState, "thumbs" | "thumbErrors">,
+  state: VisibleInputs & FileCaches,
   gone: readonly string[],
 ): Partial<AppState> {
   const drop = new Set(gone);
   const entries = state.entries.filter((e) => !drop.has(e.path));
   if (entries.length === state.entries.length) return {};
-  const patch = {
-    entries,
-    thumbs: without(state.thumbs, drop),
-    thumbErrors: without(state.thumbErrors, drop),
-  };
+  const patch = { entries, ...invalidateFiles(state, drop) };
   const held = withSelectionHeld(state, patch);
   if (held.selectedIndex !== null || state.selectedIndex === null) return held;
   const after = visibleOf({ ...state, ...patch } as VisibleInputs, state.query);

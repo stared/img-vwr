@@ -15,9 +15,6 @@ const REQUEST_DEBOUNCE_MS = 50;
 export function MosaicGallery() {
   const entries = useVisibleEntries();
   const epoch = useAppStore((s) => s.epoch);
-  const status = useAppStore((s) => s.status);
-  const remote = useAppStore((s) => s.scope?.kind === "source");
-  const allEntries = useAppStore((s) => s.entries);
   const meta = useAppStore((s) => s.meta);
   const crops = useAppStore((s) => s.crops);
   const rowPx = useMosaicSettings((s) => s.rowPx);
@@ -26,14 +23,6 @@ export function MosaicGallery() {
   const selectedIndex = useAppStore((s) => s.selectedIndex);
   const scrollRef = useRef<HTMLDivElement>(null);
   const width = useContainerWidth(scrollRef);
-
-  // getState() keeps received meta out of the effect's deps, so streaming results don't re-fire the request.
-  useEffect(() => {
-    if (status !== "loaded" || remote || allEntries.length === 0) return;
-    const have = useAppStore.getState().meta;
-    const missing = allEntries.filter((e) => !(e.path in have)).map((e) => e.path);
-    if (missing.length > 0) void api.requestMeta(missing, epoch);
-  }, [status, remote, allEntries, epoch]);
 
   const bands = useMemo(() => {
     const aspects = mosaicAspects(entries, meta, crops);

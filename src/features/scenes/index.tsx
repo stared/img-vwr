@@ -1,9 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 
 import { GalleryGrid, type GridGroup } from "../../components/gallery/GalleryGrid";
 import { Columns } from "../../components/gallery/viewKnobs";
 import { parseNumber, Slider } from "../../components/shell/Slider";
-import { api, type FileEntry } from "../../ipc";
+import type { FileEntry } from "../../ipc";
 import { registerView } from "../../registry/views";
 import { useAppStore } from "../../state/store";
 import { registerSceneCommands } from "./commands";
@@ -13,23 +13,11 @@ import { useSceneSettings, useSceneSims } from "./store";
 
 /** Moments inferred from capture time, sharpened by picture content once a model is loaded. */
 function useSceneGroups(entries: FileEntry[]): GridGroup[] {
-  const epoch = useAppStore((s) => s.epoch);
-  const status = useAppStore((s) => s.status);
-  const remote = useAppStore((s) => s.scope?.kind === "source");
-  const allEntries = useAppStore((s) => s.entries);
   const meta = useAppStore((s) => s.meta);
   const gapMin = useSceneSettings((s) => s.gapMin);
   const contentWeight = useSceneSettings((s) => s.contentWeight);
   const sims = useSceneSims((s) => s.sims);
   useSceneRefinement(entries);
-
-  // getState() keeps received meta out of the effect's deps, so streaming results don't re-fire the request.
-  useEffect(() => {
-    if (status !== "loaded" || remote || allEntries.length === 0) return;
-    const have = useAppStore.getState().meta;
-    const missing = allEntries.filter((e) => !(e.path in have)).map((e) => e.path);
-    if (missing.length > 0) void api.requestMeta(missing, epoch);
-  }, [status, remote, allEntries, epoch]);
 
   return useMemo(() => {
     // Bands count only for the exact list they were computed for.
