@@ -13,8 +13,10 @@ use serde::Serialize;
 
 use super::export::{self, ExportFormat, ExportJob, ExportPlan, Exported};
 
-/// The image on screen plus the frontend's WARM_LIMIT neighbours, and one spare; ~100 MB each (the camera JPEG at full size).
+/// Room for the active photo, up to six prefetched neighbours and one spare.
 const OPEN_SCENES: usize = 8;
+/// Four 24 MP RGBA photos fit. RAW scenes use the platform decoder and the slot limit.
+const RASTER_BUDGET: u64 = 384 * 1024 * 1024;
 
 /// Bytes, not slots: a slot count let a loupe drag evict the full preview still on screen.
 /// Sized for the frontend's viewed history (VISITED_KEPT) too, ~1 MB a frame.
@@ -217,9 +219,7 @@ impl DevelopService {
             return Ok(Arc::clone(&open[pos]));
         }
         open.push_back(Arc::clone(&entry));
-        while open.len() > OPEN_SCENES {
-            open.pop_front();
-        }
+        trim_scenes(&mut open, RASTER_BUDGET);
         Ok(entry)
     }
 
@@ -343,7 +343,8 @@ impl DevelopService {
             imgvwr_develop::render_looked(scene, &settings, max_edge, overlay, region, tuning)
                 .map_err(|e| e.to_string())?;
 
-        let jpeg = encode_jpeg(&developed.image, PREVIEW_QUALITY)?;
+        let (width, height) = (developed.image.width, developed.image.height);
+        let jpeg = encode_jpeg(developed.image, PREVIEW_QUALITY)?;
         let token = self.next_token.fetch_add(1, Ordering::SeqCst);
         {
             let mut frames = self.frames.lock().unwrap();
@@ -354,8 +355,8 @@ impl DevelopService {
         let region = region.clamped();
         Ok(DevelopFrame {
             token,
-            width: developed.image.width,
-            height: developed.image.height,
+            width,
+            height,
             source,
             histogram: developed.histogram,
             region_x: region.x,
@@ -768,7 +769,7 @@ fn sibling_camera_jpeg(path: &str) -> Option<Box<dyn SceneImage>> {
             continue;
         }
         let img = image::open(&candidate).ok()?;
-        let rgba = apply_orientation(img.to_rgba8(), exif.orientation);
+        let rgba = apply_orientation(img.into_rgba8(), exif.orientation);
         return Some(imgvwr_core::image_scene::scene_from_rgba(rgba));
     }
     None
@@ -783,7 +784,7 @@ fn embedded_fallback(path: &str) -> Option<Box<dyn SceneImage>> {
         .map(|e| e.orientation)
         .unwrap_or(1);
     Some(imgvwr_core::image_scene::scene_from_rgba(apply_orientation(
-        img.to_rgba8(),
+        img.into_rgba8(),
         orientation,
     )))
 }
@@ -821,6 +822,26 @@ pub fn thumbnail_via_develop(
         .map_err(|e| format!("webp encode failed: {e:?}"))
 }
 
+fn trim_scenes(open: &mut VecDeque<Arc<OpenScene>>, budget: u64) {
+    // Walk newest first. Even an oversized photo keeps its own slot.
+    let mut held = 0;
+    for i in (0..open.len()).rev() {
+        let scene = &open[i].scene;
+        if scene.rendering() == imgvwr_core::Rendering::AlreadyRendered {
+            let (w, h) = scene.native_size();
+            let bytes = u64::from(w) * u64::from(h) * 4;
+            if held > 0 && held + bytes > budget {
+                open.remove(i);
+            } else {
+                held += bytes;
+            }
+        }
+    }
+    while open.len() > OPEN_SCENES {
+        open.pop_front();
+    }
+}
+
 fn evict_past(frames: &mut VecDeque<(u64, Vec<u8>)>, budget: usize) {
     let mut held: usize = frames.iter().map(|(_, bytes)| bytes.len()).sum();
     while held > budget && frames.len() > FRAMES_KEPT {
@@ -831,8 +852,8 @@ fn evict_past(frames: &mut VecDeque<(u64, Vec<u8>)>, budget: usize) {
     }
 }
 
-fn encode_jpeg(img: &imgvwr_core::DecodedImage, quality: u8) -> Result<Vec<u8>, String> {
-    let rgb = image::RgbaImage::from_raw(img.width, img.height, img.rgba.clone())
+fn encode_jpeg(img: imgvwr_core::DecodedImage, quality: u8) -> Result<Vec<u8>, String> {
+    let rgb = image::RgbaImage::from_raw(img.width, img.height, img.rgba)
         .ok_or_else(|| "developed buffer size mismatch".to_string())?;
     export::encode_jpeg(&image::DynamicImage::ImageRgba8(rgb).into_rgb8(), quality)
 }

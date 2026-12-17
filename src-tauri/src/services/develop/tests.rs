@@ -503,3 +503,22 @@ fn a_raw_file_is_not_claimed_by_the_plain_image_plugin() {
         "expected an unsupported-format error, got: {error}"
     );
 }
+
+#[test]
+fn raster_budget_keeps_recent_photos_and_leaves_sensor_scenes_alone() {
+    let (dir, svc) = service_with_sensor();
+    let raw = dir.path().join("frame.sensor");
+    std::fs::write(&raw, b"sensor").unwrap();
+    let a = sample(dir.path(), "a.jpg");
+    let b = sample(dir.path(), "b.jpg");
+    for path in [&raw, &a, &b, &a] {
+        svc.state(path.to_str().unwrap()).unwrap();
+    }
+    let mut open = svc.open.lock().unwrap();
+    trim_scenes(&mut open, 60 * 40 * 4);
+    assert_eq!(open.len(), 2);
+    assert_eq!(open[0].path, raw.to_str().unwrap());
+    assert_eq!(open[1].path, a.to_str().unwrap());
+    trim_scenes(&mut open, 1);
+    assert_eq!(open.len(), 2);
+}
