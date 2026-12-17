@@ -2,7 +2,7 @@ import type { FileEntry } from "../ipc";
 import { photoData, type Channel, type ChannelMaps, type PhotoData } from "../registry/channels";
 import { getFilterField } from "../registry/filters";
 import type { RangeSpec } from "../registry/filters";
-import { getSort } from "../registry/sorts";
+import { getSort, type SortProvider } from "../registry/sorts";
 import type { SortDir } from "../registry/sorts";
 
 /* Query state is plain serializable data; the behavior behind sort keys and filter fields lives in the registries. */
@@ -92,42 +92,49 @@ function compareValues(a: number | string, b: number | string): number {
   return naturalCollator.compare(String(a), String(b));
 }
 
-/** `maps` holds the channels the query reads (see `channelsRead`); any other channel reads as missing. */
+// Keep just the last file-only order. Typing into Find changes membership, not rank.
+const fileOrders = new WeakMap<FileEntry[], {
+  provider: SortProvider;
+  dir: SortDir;
+  ordered: FileEntry[];
+}>();
+
 export function applyQuery(entries: FileEntry[], query: Query, maps: ChannelMaps): FileEntry[] {
-  const filtered = query.filters.length
-    ? entries.filter((e) => {
-        const data = photoData(maps, e.path);
-        return query.filters.every((f) => matches(e, f, data));
-      })
-    : entries;
-  const provider = getSort(query.sort.key);
+  const { filters, sort } = query;
+  const provider = getSort(sort.key);
+  const accepts = (entry: FileEntry) => {
+    const data = photoData(maps, entry.path);
+    return filters.every((f) => matches(entry, f, data));
+  };
+  const filter = (ordered: FileEntry[]) => filters.length ? ordered.filter(accepts) : ordered;
   if (!provider) {
     // Unknown sort (e.g. a plugin's, no longer installed): stable name order.
-    return [...filtered].sort((a, b) => naturalCollator.compare(a.name, b.name));
+    return entries.filter(accepts).sort((a, b) => naturalCollator.compare(a.name, b.name));
   }
-  const sign = query.sort.dir === "asc" ? 1 : -1;
-  // The pre-filter position IS the source's own order (scan / API rank).
-  const sourceIndex = new Map(entries.map((e, i) => [e.path, i]));
-  // Decorate-sort-undecorate: per-comparison map lookups would dominate on tens of thousands of entries.
-  const valued = filtered.map((e) => ({
-    e,
-    v: provider.value(e, {
-      ...photoData(maps, e.path),
-      sourceIndex: sourceIndex.get(e.path) ?? 0,
-    }),
-  }));
-  // A ranked view shows only ranked entries; they appear as values land.
-  const shown = provider.missing === "hide" ? valued.filter((x) => x.v !== null) : valued;
-  return shown
-    .sort((a, b) => {
-      if (a.v === null || b.v === null) {
-        // Unknown values sort last regardless of direction.
-        if (a.v === null && b.v === null) return naturalCollator.compare(a.e.name, b.e.name);
-        return a.v === null ? 1 : -1;
-      }
-      return sign * compareValues(a.v, b.v) || naturalCollator.compare(a.e.name, b.e.name);
-    })
-    .map((x) => x.e);
+  const reusable = provider.reads.length === 0 && !provider.param;
+  const cached = fileOrders.get(entries);
+  if (reusable && cached?.provider === provider && cached.dir === sort.dir) {
+    return filter(cached.ordered);
+  }
+
+  // Streaming scores and metadata change the order. Only rank matches in those views.
+  const valued: { entry: FileEntry; value: number | string | null }[] = [];
+  entries.forEach((entry, sourceIndex) => {
+    if (!reusable && filters.length && !accepts(entry)) return;
+    const value = provider.value(entry, { ...photoData(maps, entry.path), sourceIndex });
+    if (value !== null || provider.missing !== "hide") valued.push({ entry, value });
+  });
+  const sign = sort.dir === "asc" ? 1 : -1;
+  valued.sort((a, b) => {
+    if (a.value === null && b.value !== null) return 1;
+    if (b.value === null && a.value !== null) return -1;
+    const rank = a.value === null || b.value === null ? 0 : sign * compareValues(a.value, b.value);
+    return rank || naturalCollator.compare(a.entry.name, b.entry.name);
+  });
+  const ordered = valued.map((x) => x.entry);
+  if (!reusable) return ordered;
+  fileOrders.set(entries, { provider, dir: sort.dir, ordered });
+  return filter(ordered);
 }
 
 /** Every channel the active sort and clauses read, in a stable order: only these may invalidate the visible list. */

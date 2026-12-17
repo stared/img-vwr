@@ -43,8 +43,12 @@ export function stackKeyOfPath(path: string): string {
   return `${dir}/${dot <= 0 ? name : name.slice(0, dot)}`;
 }
 
-/** Every stack in the list, in the order their first member appears. */
-export function groupStacks(entries: FileEntry[]): Map<string, FileEntry[]> {
+// Scans replace the entries array. Sharing its index keeps per-cell lookups cheap.
+const indexes = new WeakMap<FileEntry[], ReadonlyMap<string, readonly FileEntry[]>>();
+
+export function groupStacks(entries: FileEntry[]): ReadonlyMap<string, readonly FileEntry[]> {
+  const cached = indexes.get(entries);
+  if (cached) return cached;
   const stacks = new Map<string, FileEntry[]>();
   for (const entry of entries) {
     const key = stackKeyOf(entry);
@@ -52,6 +56,7 @@ export function groupStacks(entries: FileEntry[]): Map<string, FileEntry[]> {
     if (members) members.push(entry);
     else stacks.set(key, [entry]);
   }
+  indexes.set(entries, stacks);
   return stacks;
 }
 
@@ -59,7 +64,7 @@ export type StackLead = "jpg" | "raw";
 
 /** The picked member, else the one `lead` asks for, else the first there is. */
 export function leadOf(
-  members: FileEntry[],
+  members: readonly FileEntry[],
   preferred: string | undefined,
   lead: StackLead,
 ): FileEntry | null {
@@ -76,14 +81,9 @@ export function collapseStacks(
   preferred: Record<string, string>,
   lead: StackLead,
 ): FileEntry[] {
-  const stacks = groupStacks(entries);
   const out: FileEntry[] = [];
-  const done = new Set<string>();
-  for (const entry of entries) {
-    const key = stackKeyOf(entry);
-    if (done.has(key)) continue;
-    done.add(key);
-    const members = stacks.get(key) ?? [entry];
+  // Map iteration preserves the first occurrence of each stack.
+  for (const [key, members] of groupStacks(entries)) {
     const shown = leadOf(members, preferred[key], lead);
     if (shown) out.push(shown);
   }
@@ -91,8 +91,8 @@ export function collapseStacks(
 }
 
 export function siblingsOf(entries: FileEntry[], entry: FileEntry): FileEntry[] {
-  const key = stackKeyOf(entry);
-  return entries.filter((e) => e.path !== entry.path && stackKeyOf(e) === key);
+  const members = groupStacks(entries).get(stackKeyOf(entry));
+  return members?.filter((e) => e.path !== entry.path) ?? [];
 }
 
 export function stackCaption(entry: FileEntry, siblings: FileEntry[]): string {

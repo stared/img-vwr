@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { isLocal } from "../../ipc";
 
 import { parseNumber, Slider } from "../shell/Slider";
@@ -72,10 +72,7 @@ export function DevelopPanel() {
   const preferMember = useAppStore((s) => s.preferMember);
   const stacking = useAppStore((s) => s.stacking);
   const toggleStacking = useAppStore((s) => s.toggleStacking);
-  const hasStacks = useMemo(
-    () => [...groupStacks(allEntries).values()].some((members) => members.length > 1),
-    [allEntries],
-  );
+  const hasStacks = groupStacks(allEntries).size < allEntries.length;
 
   // Session lifecycle is owned by App's useDevelopSession; this panel only renders it.
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { FileEntry } from "../ipc";
 import {
   collapseStacks,
+  groupStacks,
   isRawEntry,
   leadOf,
   pairedName,
@@ -123,6 +124,15 @@ describe("isRawEntry", () => {
 });
 
 describe("siblingsOf and stackCaption", () => {
+  it("shares the index across consumers and isolates a rescan or filtered subset", () => {
+    const raw = file("/p/DSC_0001.NEF");
+    const subset = shoot.filter((e) => e.formatHint === "nef");
+    expect(groupStacks(shoot)).toBe(groupStacks(shoot));
+    expect(siblingsOf(subset, raw)).toEqual([]);
+    expect(siblingsOf([...subset, file("/p/DSC_0001.png")], raw)).toEqual([file("/p/DSC_0001.png")]);
+    expect(siblingsOf(shoot, raw)).toEqual([file("/p/DSC_0001.JPG")]);
+  });
+
   it("finds the other files that are the same photograph", () => {
     expect(siblingsOf(shoot, file("/p/DSC_0001.NEF")).map((e) => e.name)).toEqual([
       "DSC_0001.JPG",

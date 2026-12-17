@@ -233,6 +233,16 @@ const ENTRIES: FileEntry[] = [
 ];
 
 describe("applyQuery", () => {
+  it("reuses the file order across filters and rebuilds it for new entries or direction", () => {
+    const files = [...ENTRIES];
+    const ordered = applyQuery(files, defaultQuery, data());
+    const filtered = withNameFilter(defaultQuery, "beach");
+    expect(applyQuery(files, filtered, data())).toEqual(ordered.slice(1, 3));
+    expect(applyQuery(files, defaultQuery, data())).toBe(ordered);
+    expect(applyQuery(files, withSort(defaultQuery, "name"), data())).toEqual([...ordered].reverse());
+    expect(applyQuery(files.slice(1), defaultQuery, data())).toHaveLength(3);
+  });
+
   it("default: natural name sort, case-insensitive, no filtering", () => {
     const names = applyQuery(ENTRIES, defaultQuery, data()).map((e) => e.name);
     expect(names).toEqual(["Alps.png", "beach2.jpg", "beach10.jpg", "zoo.webp"]);

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { api, fileUrl, type FileEntry } from "../../ipc";
 import { effectiveDims } from "../../state/derived";
-import { groupStacks, pairedName, stackCaption, stackKeyOf } from "../../state/stacks";
+import { groupStacks, pairedName, siblingsOf, stackCaption, stackKeyOf } from "../../state/stacks";
 import { selectMode, useAppStore, useVisibleEntries } from "../../state/store";
 import { PhotoBadges } from "../../registry/badges";
 import { CropBadge, CroppedThumb } from "./CroppedThumb";
@@ -71,9 +71,7 @@ export function stripCells(
     // `all` is in disk-scan order, so members need the explicit sort to read as the shot sequence.
     const members =
       stacking && expanded[key] !== undefined
-        ? all
-            .filter((e) => stackKeyOf(e) === key)
-            .sort((a, b) => (a.path < b.path ? -1 : 1))
+        ? [...(groupStacks(all).get(key) ?? [])].sort((a, b) => (a.path < b.path ? -1 : 1))
         : [];
     if (members.length < 2) {
       cells.push({ entry, index, key });
@@ -104,22 +102,15 @@ export function Filmstrip({ height }: { height: number }) {
     () => stripCells(entries, allEntries, expandedStacks, stacking),
     [entries, allEntries, expandedStacks, stacking],
   );
-  // One pass over the folder; a per-cell scan made a render quadratic.
-  const stacks = useMemo(
-    () => (stacking ? groupStacks(allEntries) : null),
-    [allEntries, stacking],
-  );
   const placed = useMemo(
     () =>
       cells.map((cell) => {
         const spread = stacking && expandedStacks[cell.key] !== undefined;
         const siblings =
-          stacks && cell.index !== null
-            ? (stacks.get(cell.key) ?? []).filter((e) => e.path !== cell.entry.path)
-            : [];
+          stacking && cell.index !== null ? siblingsOf(allEntries, cell.entry) : [];
         return { ...cell, spread, siblings, stacked: siblings.length > 0 && !spread };
       }),
-    [cells, stacks, stacking, expandedStacks],
+    [cells, allEntries, stacking, expandedStacks],
   );
   const cellWidth = height - 12;
   const { lefts, total } = useMemo(
