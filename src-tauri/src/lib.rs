@@ -106,7 +106,7 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init());
 
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(windows)))]
     {
         app_builder = app_builder.plugin(tauri_plugin_mcp_bridge::init());
     }
