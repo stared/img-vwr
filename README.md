@@ -1,107 +1,53 @@
 # imgvwr
 
-An extensible image viewer. VS Code / Obsidian-style architecture (commands,
-registries, a future plugin API), Linear-style UI. Rust core, strict-TypeScript
-React frontend, glued by Tauri v2 with fully typed IPC.
+Browse a folder of photos, pick your favorites, and edit them without changing the originals. Use **Grid** to see a whole shoot or **Darkroom** to check focus and compare photos one at a time.
 
-Design rationale lives in [DESIGN.md](DESIGN.md).
+## Download and install
 
-## Status: v1
+Open [GitHub Releases](https://github.com/stared/img-vwr/releases) and expand **Assets** under the release you want. Choose the file for your computer. The **Source code** archives are for developers.
 
-- Fast folder browsing: virtualized thumbnail grid, thumbnails generated on a
-  rayon pool and cached (blake3-keyed WebP) in `~/Library/Caches/com.pmigdal.imgvwr/`
-- Viewer: zoom at cursor (pinch / ⌘-wheel), pan, fit / 100%, ←/→ navigation
-  with preload, EXIF-aware orientation, metadata in the status bar
-- Command palette (⌘K) — every shortcut is a registered command
-- Formats: PNG, JPEG, WebP, GIF; AVIF via the webview's native decoder
-- macOS first (Apple Silicon)
+| Computer | File | How to install |
+| --- | --- | --- |
+| Mac with Apple Silicon or Intel | `.dmg` | Open the disk image and drag imgvwr to Applications. |
+| Windows x64 | `setup.exe` | Run the installer. |
+| Ubuntu or Debian x64 | `.deb` | Open the package in your software installer. |
+| Other Linux x64 | `.AppImage` | In the file’s properties, allow it to run as a program, then double-click it. |
 
-## Develop
+These builds lack a verified publisher signature and Apple notarization. Your system may warn you or block the app from opening.
 
-Non-destructive editing over scene-linear pixels: white balance (temperature
-and tint), exposure, contrast, highlights, shadows, whites, blacks, vibrance
-and saturation, with a live histogram of the developed result and a focus-map
-overlay that marks which regions resolve fine detail. Edits are stored
-app-locally in `develop.db`, never beside the originals.
+**Photo formats** include JPEG, PNG, WebP and GIF. AVIF support depends on your system. Camera RAW editing, face detection and copying files to the clipboard currently require macOS. Supported RAW cameras depend on your macOS version.
 
-Crop and straighten (Lightroom-style: the crop stays axis-aligned, the image
-rotates under it and never shows past the frame), with aspect-ratio presets:
-as shot, 1:1, 5:4, 4:3, 3:2, 16:9.
+## Pick your favorites
 
-## Export
+1. Click **Open Folder…** and choose a folder of photos.
+2. Select a thumbnail and press **D** for Darkroom. Use **←** and **→** to move between photos. The chevron in the bottom bar hides or restores the filmstrip.
+3. Press **1–5** to rate a photo or **0** to clear its rating. Press **T** to add or remove a tag.
+4. Press **G** to return to Grid. Click **+** in the filter bar and choose **stars** to narrow the results by rating.
 
-`Export…` (⇧⌘E) writes the selection into a folder you pick: JPEG or PNG,
-quality, longest edge (never upscaled), and a summary of what will be written.
-By default an unedited photograph exports as the camera JPG beside its raw,
-copied byte for byte; edited frames are rendered, with EXIF taken from the
-sibling JPG. "developed like the rest" renders everything instead.
+To skip photos you’ve already reviewed, tag them `reviewed`. Then choose **+ → tag → Without** and select `reviewed`. You can also press **F** to search by filename.
 
-Camera raw (NEF and friends) decodes through the raw plugin. On macOS that is
-Core Image, because recent Nikon bodies write High Efficiency / HE\* NEFs — a
-licensed compression that no open-source decoder reads (rawler rejects them;
-LibRaw, and so darktable and RawTherapee, cannot either). The plugin uses the
-system decoder for demosaicing and sensor-space white balance only; every
-tonal control belongs to `imgvwr-develop` and behaves the same for every
-format. Same precedent as AVIF, which is likewise left to the platform.
+## Edit and export
 
-## Development
+In Darkroom, adjust exposure, white balance and color in the right panel. Press the backslash key (`\`) to compare with the photo as it looked when you opened it. When cropping, **Enter** keeps the crop and **Esc** cancels it.
 
-Prerequisites: Rust (rustup), pnpm, Xcode CLT.
+imgvwr stores edits, ratings and tags locally. Editing leaves the original files unchanged. To share an edited photo, select it and choose **Export…** from the right-click menu. Choose a destination folder and a JPEG or PNG output.
 
-```sh
-pnpm install
-pnpm tauri dev      # run the app
-pnpm tauri build    # produce the .app bundle
+**Shooting RAW + JPEG?** By default, imgvwr copies the camera’s JPEG for unedited pairs. Choose **developed like the rest** to apply your export settings to those photos too.
 
-pnpm typecheck      # tsc --noEmit
-pnpm lint           # eslint (strict, no `any`)
-pnpm test           # vitest (viewport math, registries)
-pnpm gen:bindings   # regenerate src/ipc/bindings.ts from Rust types
-cargo test --workspace --manifest-path src-tauri/Cargo.toml
-```
+## Useful shortcuts
 
-For development or UI automation, set `VITE_START_FOLDER` to open a folder
-on launch. Production builds ignore this setting.
+| Action | macOS | Windows / Linux |
+| --- | --- | --- |
+| Open a folder | ⌘O | Ctrl+O |
+| Find a command by name | ⌘K | Ctrl+K |
+| Show or hide the right panel | ⌘I | Ctrl+I |
+| Open the viewer / return to the gallery | Enter / Esc | Enter / Esc |
+| Zoom to 100% / fit in the viewer | ⌘1 / ⌘0 | Ctrl+1 / Ctrl+0 |
+| Export selected photos | ⇧⌘E | Ctrl+Shift+E |
+| Show all shortcuts | ? | ? |
 
-`src/ipc/bindings.ts` is generated by tauri-specta — never edit it by hand;
-it also regenerates automatically on every dev run.
+For more ways to browse, open the **view** menu. Try **Timeline** to see photos by capture time or **Scenes** to group photos taken around the same moment.
 
-## Architecture
+---
 
-```
-src/                    strict-TS React UI
-  registry/             the seams: channels, filters, sorts, commands, keys,
-                        panels, badges, views, sources, facts
-  features/             labels, map, mosaic, people, scenes, similarity, sources,
-                        timeline —
-                        each a folder with its own store, UI and registrations;
-                        the core never imports them
-  commands/ sorts/ filters/ facts/   built-ins registered through those registries
-  components/           shell (palette, sidebar, statusbar), gallery, viewer, develop
-  state/store.ts        core store: folder, selection, query, view; pure transitions
-  ipc/                  generated bindings + thin typed wrappers
-src-tauri/
-  crates/imgvwr-core/     PURE Rust: scan, codecs, thumbnails, cache keys,
-                          meta, and the develop-side contracts (scene.rs)
-  crates/imgvwr-develop/  format-agnostic pipeline: tone, colour, histogram,
-                          focus map — knows nothing about file formats
-  crates/imgvwr-raw/      raw format plugin (Core Image on macOS)
-  crates/imgvwr-embed/    image/text embeddings for similarity and faces
-  src/                    Tauri wiring: lib.rs registers everything;
-                          services/ (thumbnails, develop + the `develop:`
-                          preview protocol, embeddings, export, watcher) and
-                          features/ (faces, labels), each with its commands
-tools/camera-look/      fitting pipeline that generates imgvwr-develop's look_data.rs
-```
-
-Extension seams: `ImageCodec` + `CodecRegistry` and `SceneFormat` +
-`SceneRegistry` (Rust), the TS registries above, and the typed event bus
-(tauri-specta). [EXTENDING.md](EXTENDING.md) walks through adding a feature.
-
-Two Rust seams because they answer different questions. A codec answers "what
-do these bytes look like" and stops at display-ready RGBA8. A `SceneFormat`
-opens a file that can be re-rendered at any size under any white balance into
-scene-linear floats, which is what editing needs — exposure is only meaningful
-in linear light, and white balance is only correct when the plugin applies it
-in the space the sensor recorded. Everything downstream of that is
-format-agnostic.
+[Build from source, contribute or publish a release](docs/DEVELOPMENT.md)

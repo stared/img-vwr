@@ -76,7 +76,7 @@ Shared infrastructure lives in `src-tauri/src/services/` (thumbnails,
 develop, embeddings, export, watcher) with its commands beside it; pure,
 Tauri-free code lives in the crates under `src-tauri/crates/`. New file
 formats plug in there through `ImageCodec` (display-ready pixels) or
-`SceneFormat` (scene-linear, re-renderable) — see the README.
+`SceneFormat` (scene-linear, re-renderable) — see [Architecture](DEVELOPMENT.md#architecture).
 
 User data (labels, edits, names) goes to the app data directory, never
 beside the photographs.
