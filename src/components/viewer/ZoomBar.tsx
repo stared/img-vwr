@@ -1,3 +1,4 @@
+import { formatChord } from "../../registry/keybindings";
 import { parseNumber, Slider } from "../shell/Slider";
 import { useAppStore } from "../../state/store";
 import { fitToWindow, zoomLabel } from "./viewport";
@@ -41,7 +42,7 @@ export function ZoomBar() {
           { at: 0, title: "1:1: actual pixels" },
         ]}
         layout="inline"
-        title="From fit to actual pixels, log scale. The marks are fit the longer edge, fit the shorter edge, and 1:1; double-click comes back to fit. Keys: = and − zoom, ⌘0 fits, ⌘1 is 1:1."
+        title={`From fit to actual pixels, log scale. The marks are fit the longer edge, fit the shorter edge, and 1:1; double-click comes back to fit. Keys: = and − zoom, ${formatChord("mod+0")} fits, ${formatChord("mod+1")} is 1:1.`}
         onChange={(v) => {
           // Landing on the fit mark becomes the named fit state, not a percentage that equals it only until the window resizes.
           if (Math.abs(v - fitAt) < 0.02) zoomFit();

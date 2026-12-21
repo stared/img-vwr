@@ -1,3 +1,4 @@
+import { isMac } from "./platform";
 import React from "react";
 import ReactDOM from "react-dom/client";
 
@@ -77,10 +78,10 @@ startEmbeddings();
 registerSimilarity();
 registerLabels();
 registerThumbCrops();
-registerPeople();
+if (isMac) registerPeople();
 registerDevelopCommands();
 // Menu rows follow registration order; Trash registers last to sit at the bottom.
-registerCopyCommands();
+if (isMac) registerCopyCommands();
 registerTrashCommands();
 registerSortCommands();
 const left = { side: "left" as const, fill: false, when: always };

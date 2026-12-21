@@ -1,14 +1,12 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { executeCommand, getCommand, menuEntries, type MenuEntry } from "../../registry/commands";
 import { chordsForCommand, formatChord } from "../../registry/keybindings";
 import { useDevelopStore } from "../../state/develop";
 import { useAppStore } from "../../state/store";
 
-const MENU_WIDTH = 200;
-const MENU_MAX_HEIGHT = 320;
-
 export function ImageContextMenu() {
+  const menu = useRef<HTMLDivElement>(null);
   const pos = useAppStore((s) => s.imageMenu);
   const setImageMenu = useAppStore((s) => s.setImageMenu);
   // Bare subscriptions: enablement reads this state via getState(), so subscribe to keep grayed rows live.
@@ -30,6 +28,19 @@ export function ImageContextMenu() {
     window.addEventListener("keydown", onKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
   }, [pos, setImageMenu]);
+
+  // Measure the actual labels and shortcuts, including when a submenu changes size.
+  useLayoutEffect(() => {
+    const node = menu.current;
+    if (!node || !pos) return;
+    const position = () => {
+      node.style.left = String(Math.max(8, Math.min(pos.x, window.innerWidth - node.offsetWidth - 8))) + "px";
+      node.style.top = String(Math.max(8, Math.min(pos.y, window.innerHeight - node.offsetHeight - 8))) + "px";
+    };
+    position();
+    window.addEventListener("resize", position);
+    return () => window.removeEventListener("resize", position);
+  }, [pos, submenu]);
 
   if (!pos) return null;
 
@@ -62,9 +73,6 @@ export function ImageContextMenu() {
   const submenuEnabled = (title: string) =>
     entries.some((e) => e.placement.submenu === title && e.enabled);
 
-  const left = Math.min(pos.x, window.innerWidth - MENU_WIDTH - 8);
-  const top = Math.min(pos.y, window.innerHeight - MENU_MAX_HEIGHT - 8);
-
   return (
     <>
       <div
@@ -75,7 +83,7 @@ export function ImageContextMenu() {
           close();
         }}
       />
-      <div className="filter-menu context-menu" style={{ left, top }}>
+      <div ref={menu} className="filter-menu context-menu">
         {submenu === null ? (
           topLevel.map((entry, i) => {
             const previous = topLevel[i - 1];

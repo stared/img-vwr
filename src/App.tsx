@@ -1,3 +1,4 @@
+import { formatChord } from "./registry/keybindings";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { CommandPalette } from "./components/shell/CommandPalette";
@@ -111,6 +112,7 @@ function App() {
         metaBatchReady(payload.items, payload.epoch),
       ),
       events.menuAction.listen(({ payload }) => {
+        if (useAppStore.getState().exportOpen) return;
         if (payload.kind === "command") executeCommand(payload.id, { store: useAppStore });
         else void useAppStore.getState().openFolder(payload.path, false);
       }),
@@ -130,10 +132,10 @@ function App() {
               <p className="welcome-eyebrow">IMAGE WORKSPACE</p>
               <h1>Browse photographs where they are.</h1>
               <p>Open a folder or choose a source. Originals are never modified.</p>
-              <button onClick={() => useAppStore.getState().promptCommand("folder.open")}>
-                Open Folder… <kbd>⌘O</kbd>
+              <button onClick={() => executeCommand("folder.open", { store: useAppStore })}>
+                Open Folder… <kbd>{formatChord("mod+o")}</kbd>
               </button>
-              <span>Press <kbd>⌘K</kbd> for every command.</span>
+              <span>Press <kbd>{formatChord("mod+k")}</kbd> for every command.</span>
             </section>
           )}
           <FilterBar />

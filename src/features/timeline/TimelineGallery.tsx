@@ -1,3 +1,4 @@
+import { isMac } from "../../platform";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { FileEntry } from "../../ipc";
@@ -175,7 +176,7 @@ export function TimelineGallery() {
       {win !== null && (
         <button
           className="tl-fit"
-          title="zoom out to the whole time range — ⌘ scroll zooms, drag pans"
+          title={`zoom out to the whole time range — ${isMac ? "⌘" : "Ctrl"} scroll zooms, drag pans`}
           onClick={() => setWin(null)}
         >
           show all

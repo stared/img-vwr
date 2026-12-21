@@ -33,6 +33,7 @@
 
 .shortcuts-head input {
   width: 160px;
+  min-width: 0;
   padding: 4px 8px;
   font: inherit;
   font-size: 12px;
@@ -79,6 +80,8 @@
 
 .shortcut-keys {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
 }
 

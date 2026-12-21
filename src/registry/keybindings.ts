@@ -1,3 +1,5 @@
+import { isMac } from "../platform";
+
 /**
  * Keybinding layer: chord string → command id, resolved by one global
  * keydown handler. "mod" is ⌘ on macOS (mapped to metaKey) — a future
@@ -36,7 +38,7 @@ export function eventMatchesChord(e: KeyboardEvent, chord: Chord): boolean {
   return (
     e.key.toLowerCase() === chord.key &&
     (e.metaKey || e.ctrlKey) === chord.mod &&
-    e.shiftKey === chord.shift &&
+    (e.shiftKey === chord.shift || chord.key === "+") &&
     e.altKey === chord.alt
   );
 }
@@ -149,7 +151,8 @@ export function focusOwnsKey(target: EventTarget | null, key: string): boolean {
   const el = target as (HTMLElement & { type?: string }) | null;
   if (!el) return false;
   if (el.isContentEditable) return true;
-  if (el.tagName === "TEXTAREA") return true;
+  if (el.tagName === "BUTTON" && key === "Enter") return true;
+  if (el.tagName === "SELECT" || el.tagName === "TEXTAREA") return true;
   if (el.tagName !== "INPUT") return false;
   switch (el.type) {
     case "range":
@@ -185,20 +188,21 @@ export function chordsForCommand(
 export function formatChord(spec: string): string {
   // "?" is already the shifted cap.
   if (spec === "shift+?") return "?";
-  return spec
-    .split("+")
+  const parts = spec.split("+").filter(Boolean);
+  if (spec.endsWith("+")) parts.push("+");
+  return parts
     .map((part) => {
       switch (part) {
         case "mod":
-          return "⌘";
+          return isMac ? "⌘" : "Ctrl";
         case "shift":
-          return "⇧";
+          return isMac ? "⇧" : "Shift";
         case "alt":
-          return "⌥";
+          return isMac ? "⌥" : "Alt";
         case "escape":
           return "Esc";
         case "enter":
-          return "↵";
+          return isMac ? "↵" : "Enter";
         case "arrowleft":
           return "←";
         case "arrowright":
@@ -208,10 +212,10 @@ export function formatChord(spec: string): string {
         case "arrowdown":
           return "↓";
         case "backspace":
-          return "⌫";
+          return isMac ? "⌫" : "Backspace";
         default:
           return part.toUpperCase();
       }
     })
-    .join("");
+    .join(isMac ? "" : "+");
 }

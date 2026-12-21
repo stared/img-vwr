@@ -138,3 +138,12 @@ describe("focusOwnsKey", () => {
     expect(focusOwnsKey(editable, "3")).toBe(true);
   });
 });
+
+it("leaves select navigation and button activation to the control", () => {
+  expect(focusOwnsKey({ tagName: "SELECT" } as HTMLElement, "ArrowDown")).toBe(true);
+  expect(focusOwnsKey({ tagName: "BUTTON" } as HTMLElement, "Enter")).toBe(true);
+});
+
+it("zooms with the shifted plus key", () => {
+  expect(commandsForEvent(keyEvent({ key: "+", shiftKey: true }))).toEqual(["viewer.zoomIn"]);
+});

@@ -32,6 +32,7 @@ function sheetSections(): { title: string; rows: SheetRow[] }[] {
   const rowsFor = (prefixes: string[] | null): SheetRow[] =>
     [...chordsByCommand.entries()]
       .filter(([id]) => {
+        if (!titles.has(id)) return false;
         const prefix = id.split(".")[0] ?? "";
         return prefixes === null ? !claimed.has(prefix) : prefixes.includes(prefix);
       })
@@ -123,7 +124,7 @@ export function ShortcutsOverlay() {
           {shown.length === 0 && <p className="shortcuts-empty">Nothing matches</p>}
         </div>
         <p className="shortcuts-foot">
-          Every command, bound or not, is in the palette — <kbd>⌘K</kbd>
+          Every command, bound or not, is in the palette — <kbd>{formatChord("mod+k")}</kbd>
         </p>
       </div>
     </div>

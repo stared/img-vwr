@@ -3,12 +3,17 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { registerCommand, type CommandContext } from "../registry/commands";
 import { allSorts } from "../registry/sorts";
 import { FORMAT_GROUPS } from "../state/query";
-import { allViews } from "../registry/views";
+import { allViews, getView } from "../registry/views";
 
 const ZOOM_STEP = 1.25;
 
 function inViewer(ctx: CommandContext): boolean {
   return ctx.store.getState().viewMode === "viewer";
+}
+
+function canZoom(ctx: CommandContext): boolean {
+  const state = ctx.store.getState();
+  return inViewer(ctx) || (state.selectedIndex !== null && !!getView(state.galleryLayout)?.zoomable);
 }
 
 function hasImages(ctx: CommandContext): boolean {
@@ -175,7 +180,7 @@ export function registerBuiltinCommands(): void {
     title: "Zoom In",
     keywords: [],
     input: null,
-    when: inViewer,
+    when: canZoom,
     menus: [],
     run: ({ store }) => store.getState().viewerZoom(ZOOM_STEP),
   });
@@ -185,7 +190,7 @@ export function registerBuiltinCommands(): void {
     title: "Zoom Out",
     keywords: [],
     input: null,
-    when: inViewer,
+    when: canZoom,
     menus: [],
     run: ({ store }) => store.getState().viewerZoom(1 / ZOOM_STEP),
   });
@@ -195,7 +200,7 @@ export function registerBuiltinCommands(): void {
     title: "Zoom to Fit",
     input: null,
     keywords: ["reset"],
-    when: inViewer,
+    when: canZoom,
     menus: [],
     run: ({ store }) => store.getState().viewerZoomFit(),
   });
@@ -205,7 +210,7 @@ export function registerBuiltinCommands(): void {
     title: "Zoom to 100%",
     input: null,
     keywords: ["actual size", "pixel"],
-    when: inViewer,
+    when: canZoom,
     menus: [],
     run: ({ store }) => store.getState().viewerZoomActual(),
   });
