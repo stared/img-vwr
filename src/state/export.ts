@@ -1,5 +1,5 @@
 import type { ExifSource, ExportFormat, ExportJob, ExportSize, FileEntry } from "../ipc";
-import { isRawEntry, stackKeyOf } from "./stacks";
+import { groupStacks, isRawEntry, stackKeyOf } from "./stacks";
 
 /** How an export treats a photograph nobody has edited. */
 type UneditedPolicy = "camera-jpg" | "render";
@@ -18,7 +18,7 @@ export const DEFAULT_OPTIONS: ExportOptions = {
 
 export interface Candidate {
   entry: FileEntry;
-  stack: FileEntry[];
+  stack: readonly FileEntry[];
   edited: boolean;
 }
 
@@ -28,8 +28,13 @@ interface Planned {
   reason: "edited" | "camera-jpg" | "no-jpg" | "always-render";
 }
 
+function isJpeg(file: FileEntry): boolean {
+  return /^jpe?g$/i.test(file.formatHint);
+}
+
 export function jpegOf(candidate: Candidate): FileEntry | null {
-  return candidate.stack.find((f) => !isRawEntry(f)) ?? null;
+  if (isJpeg(candidate.entry)) return candidate.entry;
+  return isRawEntry(candidate.entry) ? candidate.stack.find(isJpeg) ?? null : null;
 }
 
 /** A render is given the sibling JPEG's EXIF where one exists: the pipeline produces bare pixels. */
@@ -60,11 +65,14 @@ function summarise(planned: Planned[]): { copied: number; rendered: number } {
   return { copied, rendered: planned.length - copied };
 }
 
-export function summaryOf(planned: Planned[]): string {
+export function summaryOf(planned: Planned[], size: ExportSize = DEFAULT_OPTIONS.size): string {
   const { copied, rendered } = summarise(planned);
   const photographs = planned.length === 1 ? "1 photograph" : `${planned.length} photographs`;
   if (planned.length === 0) return "nothing selected";
   if (copied === 0) return `${photographs}, all developed`;
+  if (size.kind === "longest") {
+    return `${photographs} · ${copied} from camera JPEGs · up to ${size.pixels} px`;
+  }
   if (rendered === 0) return `${photographs}, all copied from the camera's JPG`;
   return `${photographs}: ${rendered} developed, ${copied} copied from the camera's JPG`;
 }
@@ -73,22 +81,17 @@ export function candidatesOf(
   chosen: FileEntry[],
   all: FileEntry[],
   edited: ReadonlySet<string>,
+  collapsed = true,
 ): Candidate[] {
-  const byKey = new Map<string, FileEntry[]>();
-  for (const entry of all) {
-    const key = stackKeyOf(entry);
-    const members = byKey.get(key);
-    if (members) members.push(entry);
-    else byKey.set(key, [entry]);
-  }
-  return chosen.map((entry) => {
-    const stack = byKey.get(stackKeyOf(entry)) ?? [entry];
-    return {
-      entry,
-      stack,
-      // Edited when any file of the stack is: the edit was made on whichever one was on screen.
-      edited: stack.some((f) => edited.has(f.path)),
-    };
+  const stacks = groupStacks(all);
+  return chosen.map((selected) => {
+    const stack = stacks.get(stackKeyOf(selected)) ?? [selected];
+    // Settings live on individual paths. A collapsed pair can stand for its edited sibling.
+    const sibling = collapsed && !edited.has(selected.path) && (isJpeg(selected) || isRawEntry(selected))
+      ? stack.find((f) => edited.has(f.path) && (isJpeg(selected) ? isRawEntry(f) : isJpeg(f)))
+      : undefined;
+    const entry = sibling ?? selected;
+    return { entry, stack, edited: edited.has(entry.path) };
   });
 }
 

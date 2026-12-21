@@ -8,6 +8,7 @@ export interface SliderTick {
 
 export interface SliderProps {
   label: string;
+  accessibleLabel?: string;
   value: number;
   /** The value the fill grows from; double-click returns here. */
   neutral: number;
@@ -48,6 +49,7 @@ const FINE = 0.2;
 
 export function Slider({
   label,
+  accessibleLabel = label,
   value,
   neutral,
   min,
@@ -66,6 +68,7 @@ export function Slider({
   /** The readout while being typed into; null when showing the value. */
   const [typing, setTyping] = useState<string | null>(null);
 
+  const cancelOnBlur = useRef(false);
   const changed = value !== neutral;
   const here = positionOf(value, min, max);
   const origin = positionOf(neutral, min, max);
@@ -134,6 +137,11 @@ export function Slider({
   };
 
   const commit = () => {
+    if (cancelOnBlur.current) {
+      cancelOnBlur.current = false;
+      setTyping(null);
+      return;
+    }
     if (typing === null) return;
     const parsed = parse(typing);
     setTyping(null);
@@ -146,18 +154,14 @@ export function Slider({
       className={changed ? "slider-value changed" : "slider-value"}
       value={typing ?? display}
       title="Type a value"
-      aria-label={label ? `${label} value` : "Value"}
+      aria-label={accessibleLabel ? `${accessibleLabel} value` : "Value"}
       onChange={(e) => setTyping(e.currentTarget.value)}
       onFocus={(e) => e.currentTarget.select()}
       onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === "Enter") {
+        if (e.key === "Enter" || e.key === "Escape") {
           e.preventDefault();
-          commit();
-          e.currentTarget.blur();
-        } else if (e.key === "Escape") {
-          e.preventDefault();
-          setTyping(null);
+          cancelOnBlur.current = e.key === "Escape";
           e.currentTarget.blur();
         }
         // stopPropagation: the gallery's bare keys are global — "5" typed here must not rate the photograph.
@@ -173,7 +177,7 @@ export function Slider({
       className="slider-track"
       role="slider"
       tabIndex={0}
-      aria-label={label}
+      aria-label={accessibleLabel}
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={value}

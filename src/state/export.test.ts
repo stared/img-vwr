@@ -146,6 +146,7 @@ describe("summaryOf", () => {
     expect(summaryOf(all)).toBe("1 photograph, all developed");
     const none = planAll([candidate("/shoot/DSC_0001", false)], DEFAULT_OPTIONS);
     expect(summaryOf(none)).toBe("1 photograph, all copied from the camera's JPG");
+    expect(summaryOf(none, { kind: "longest", pixels: 1024 })).toContain("up to 1024 px");
     expect(summaryOf([])).toBe("nothing selected");
   });
 });
@@ -280,4 +281,25 @@ describe("the summary and the jobs agree", () => {
     const copies = planned.filter((p) => p.job.kind === "copy").length;
     expect(summaryOf(planned)).toContain(`${copies} copied`);
   });
+});
+
+it("never copies a PNG or a same-name JPEG in place of a selected PNG", () => {
+  const entry = file("/shoot/DSC_0001.PNG");
+  for (const stack of [[entry], [...SCAN, entry]]) {
+    expect(planFor({ entry, stack, edited: false }, DEFAULT_OPTIONS).job).toEqual({
+      kind: "render", path: entry.path, exif: { kind: "none" },
+    });
+  }
+});
+
+it("renders the edited member only when the pair is shown as one photo", () => {
+  const jpg = need(SCAN[1], "the JPG");
+  const raw = need(SCAN[0], "the RAW");
+  const edits = new Set([raw.path]);
+  const jobs = (collapsed: boolean) =>
+    planAll(candidatesOf([jpg], SCAN, edits, collapsed), DEFAULT_OPTIONS).map(p => p.job);
+  expect(jobs(true)).toEqual([{ kind: "render", path: raw.path, exif: { kind: "file", path: jpg.path } }]);
+  expect(jobs(false)).toEqual([{ kind: "copy", path: jpg.path }]);
+  edits.add(jpg.path);
+  expect(jobs(true)[0]?.path).toBe(jpg.path);
 });

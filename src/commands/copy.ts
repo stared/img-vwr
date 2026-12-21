@@ -3,7 +3,7 @@ import { tempDir } from "@tauri-apps/api/path";
 import { api, type ExifSource } from "../ipc";
 import { registerCommand, type CommandContext } from "../registry/commands";
 import { candidatesOf, jpegOf, type Candidate } from "../state/export";
-import { chosenEntries, useAppStore } from "../state/store";
+import { chosenEntries, filesBehind, stacksCollapse, useAppStore } from "../state/store";
 
 /* Copy sends exactly the photographs shown — never the whole stack, unlike rating and deleting. */
 
@@ -33,9 +33,9 @@ async function copySelection(): Promise<void> {
 
   // Asked over the whole stack so a raw's crop counts for its stand-in JPEG (same rule as the export dialog).
   const edited = new Set(
-    await api.developEditedPaths(state.entries.map((e) => e.path)).catch(() => []),
+    await api.developEditedPaths(filesBehind(state, photographs).map((e) => e.path)).catch(() => []),
   );
-  const plan = copyPlan(candidatesOf(photographs, state.entries, edited));
+  const plan = copyPlan(candidatesOf(photographs, state.entries, edited, stacksCollapse(state)));
 
   // developExport never overwrites, so repeated copies of a re-edited photograph keep their versions.
   const folder = await tempDir();

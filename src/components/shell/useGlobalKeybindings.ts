@@ -9,8 +9,8 @@ export function useGlobalKeybindings() {
     const ctx: CommandContext = { store: useAppStore };
     const onKeyDown = (e: KeyboardEvent) => {
       // A focused control keeps only the keys it uses, so a slider left focused doesn't swallow the app's keys.
-      const { paletteOpen, shortcutsOpen } = useAppStore.getState();
-      if (paletteOpen || shortcutsOpen) return;
+      const { paletteOpen, shortcutsOpen, exportOpen, imageMenu } = useAppStore.getState();
+      if (e.defaultPrevented || paletteOpen || shortcutsOpen || exportOpen || imageMenu) return;
       if (focusOwnsKey(e.target, e.key)) return;
 
       // A chord can be bound several times; the first applicable command wins.

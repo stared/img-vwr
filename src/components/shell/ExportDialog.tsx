@@ -1,6 +1,8 @@
+import { isMac } from "../../platform";
+import { isRawEntry } from "../../state/stacks";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api, type Exported } from "../../ipc";
 import {
@@ -20,7 +22,7 @@ import {
   type Candidate,
 } from "../../state/export";
 import { effectiveDims } from "../../state/derived";
-import { chosenEntries, useAppStore } from "../../state/store";
+import { chosenEntries, filesBehind, stacksCollapse, useAppStore } from "../../state/store";
 import { parseNumber, Slider } from "./Slider";
 
 type Phase =
@@ -57,6 +59,7 @@ function Choice({
   return (
     <button
       type="button"
+      aria-pressed={on}
       className={on ? "export-choice on" : "export-choice"}
       title={title}
       onClick={onClick}
@@ -68,8 +71,13 @@ function Choice({
 
 export function ExportDialog() {
   const exportOpen = useAppStore((s) => s.exportOpen);
+  return exportOpen ? <ExportSheet /> : null;
+}
+
+function ExportSheet() {
+  const [failedToLoad, setFailedToLoad] = useState(false);
   const setExportOpen = useAppStore((s) => s.setExportOpen);
-  const entries = useAppStore((s) => s.entries);
+  const dialog = useRef<HTMLDialogElement>(null);
 
   const options = useAppStore((s) => s.exportOptions);
   const setOptions = useAppStore((s) => s.setExportOptions);
@@ -82,24 +90,26 @@ export function ExportDialog() {
 
   // Edits are asked over all stack files, so an edit on the raw counts for the JPEG fronting it.
   useEffect(() => {
-    if (!exportOpen) return;
-    setPhase({ kind: "setting-up" });
+    const sheet = dialog.current;
+    sheet?.showModal();
+    sheet?.focus();
     const state = useAppStore.getState();
     const chosen = chosenEntries(state);
-    const all = state.entries;
+    const paths = filesBehind(state, chosen).map((entry) => entry.path);
     let live = true;
-    void api.developEditedPaths(all.map((e) => e.path)).then(
+    void api.developEditedPaths(paths).then(
       (edited) => {
-        if (live) setCandidates(candidatesOf(chosen, all, new Set(edited)));
+        if (live) setCandidates(candidatesOf(chosen, state.entries, new Set(edited), stacksCollapse(state)));
       },
       () => {
-        if (live) setCandidates(candidatesOf(chosen, all, new Set()));
+        if (live) setFailedToLoad(true);
       },
     );
     return () => {
       live = false;
+      sheet?.close();
     };
-  }, [exportOpen, entries]);
+  }, []);
 
   const planned = useMemo(
     () => (candidates ? planAll(candidates, options) : []),
@@ -107,7 +117,7 @@ export function ExportDialog() {
   );
 
   // Serial on purpose: each render holds a sensor's worth of floats and the pipeline is already parallel inside.
-  const run = useCallback(async () => {
+  const run = async () => {
     if (folder === null || planned.length === 0) return;
     stopped.current = false;
     const written: Exported[] = [];
@@ -129,27 +139,7 @@ export function ExportDialog() {
       }
     }
     setPhase({ kind: "done", written, failed, stopped: stopped.current });
-  }, [folder, planned, options]);
-
-  // Window + capture phase: the gallery's bare keys are global, and Escape would otherwise close the viewer behind this sheet.
-  useEffect(() => {
-    if (!exportOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      const editing = document.activeElement?.tagName === "INPUT";
-      if (editing || phase.kind === "running") return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        setExportOpen(false);
-      } else if (e.key === "Enter" && phase.kind === "setting-up") {
-        e.preventDefault();
-        e.stopPropagation();
-        void run();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [exportOpen, setExportOpen, phase.kind, run]);
+  };
 
   // Measured over every stack file: the raw a render comes from is usually the larger of the pair.
   const meta = useAppStore((s) => s.meta);
@@ -164,9 +154,9 @@ export function ExportDialog() {
   const scale = useMemo(() => sizeScaleFor(native.longest), [native.longest]);
   const sizeMarks = useMemo(() => sizeMarksFor(scale), [scale]);
 
-  if (!exportOpen) return null;
-
-  const close = () => setExportOpen(false);
+  const close = () => {
+    if (phase.kind !== "running") setExportOpen(false);
+  };
 
   const chooseFolder = async () => {
     const picked = await open({
@@ -180,7 +170,22 @@ export function ExportDialog() {
   const quality = options.format.kind === "jpeg" ? options.format.quality : null;
 
   return (
-    <div className="palette-backdrop" onClick={close}>
+    <dialog
+      className="export-dialog"
+      ref={dialog}
+      aria-label="Export"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          close();
+        } else if (event.key === "Enter" && event.target === dialog.current && phase.kind === "setting-up") {
+          event.preventDefault();
+          void run();
+        }
+      }}
+      onCancel={(event) => { event.preventDefault(); close(); }}
+      onClick={close}
+    >
       <div className="export-sheet" onClick={(e) => e.stopPropagation()}>
         <h3>Export</h3>
 
@@ -209,6 +214,7 @@ export function ExportDialog() {
               <Row label="quality">
                 <Slider
                   label=""
+                  accessibleLabel="JPEG quality"
                   value={quality ?? 90}
                   neutral={QUALITY_MIN}
                   min={QUALITY_MIN}
@@ -229,6 +235,7 @@ export function ExportDialog() {
             <Row label="longest edge">
               <Slider
                 label=""
+                accessibleLabel="Longest edge"
                 value={sliderFromSize(options.size, scale)}
                 neutral={0}
                 min={0}
@@ -254,35 +261,41 @@ export function ExportDialog() {
               />
             </Row>
 
-            <Row label="unedited">
-              <Choice
-                on={options.unedited === "camera-jpg"}
-                title="A frame with no edit exports as the JPG the camera wrote beside the raw — copied, not re-encoded, with its metadata intact. Fast, and it is the rendering you already judged the frame by."
-                onClick={() => setOptions({ ...options, unedited: "camera-jpg" })}
-              >
-                the camera's JPG
-              </Choice>
-              <Choice
-                on={options.unedited === "render"}
-                title="Develop every frame through the same pipeline, so the whole set matches."
-                onClick={() => setOptions({ ...options, unedited: "render" })}
-              >
-                developed like the rest
-              </Choice>
-            </Row>
+            {options.format.kind === "jpeg" && (
+              <Row label="unedited">
+                <Choice
+                  on={options.unedited === "camera-jpg"}
+                  title="Use the original JPEG when available. Full-size JPEGs are copied unchanged."
+                  onClick={() => setOptions({ ...options, unedited: "camera-jpg" })}
+                >
+                  the camera's JPG
+                </Choice>
+                <Choice
+                  on={options.unedited === "render"}
+                  title="Develop every frame through the same pipeline, so the whole set matches."
+                  onClick={() => setOptions({ ...options, unedited: "render" })}
+                >
+                  developed like the rest
+                </Choice>
+              </Row>
+            )}
 
-            <p className="export-summary">{summaryOf(planned)}</p>
-            {options.format.kind === "png" && options.unedited === "camera-jpg" && (
-              <p className="export-note">
-                A PNG export develops everything: there is no way to hand over a JPG and
-                still write a PNG.
-              </p>
+            <p className="export-summary" role="status">
+              {failedToLoad ? "Couldn’t load edits. Close Export and try again." :
+                candidates ? summaryOf(planned, options.size) : "Checking edits…"}
+            </p>
+            {!isMac && planned.some(({ job, entry }) => job.kind === "render" && isRawEntry(entry)) && (
+              <p className="export-note">RAW files use the embedded JPEG at its available resolution. Files without a readable preview will be skipped.</p>
+            )}
+            {options.size.kind === "full" && planned.some(({ job }) => job.kind === "copy") && (
+              <p className="export-note">Copied JPEGs keep their original quality.</p>
             )}
 
             <div className="export-actions">
-              <button type="button" className="export-folder" onClick={() => void chooseFolder()}>
+              <button type="button" className="export-folder" title={folder ?? ""} onClick={() => void chooseFolder()}>
                 {folder === null ? "choose a folder…" : `to: ${folder}`}
               </button>
+              <button type="button" className="export-choice" onClick={close}>Cancel</button>
               <button
                 type="button"
                 className="export-go"
@@ -342,7 +355,7 @@ export function ExportDialog() {
                   title={folder ?? ""}
                   onClick={() => void revealItemInDir(phase.written[0]?.path ?? "")}
                 >
-                  show in the Finder
+                  Show in folder
                 </button>
               )}
               <button
@@ -359,6 +372,6 @@ export function ExportDialog() {
           </>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -1,6 +1,22 @@
 /* ---- Export sheet ---- */
 
+.export-dialog {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+
 .export-sheet {
+  max-height: 84vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
   width: min(620px, 90vw);
   margin: 12vh auto 0;
   padding: 16px 8px 14px;
@@ -33,6 +49,7 @@
 }
 
 .export-row-choices {
+  min-width: 0;
   flex: 1;
   margin: 0 12px 0 0;
 }
@@ -130,4 +147,20 @@
   height: 100%;
   background: var(--accent);
   transition: width 120ms linear;
+}
+
+@media (max-width: 540px) {
+  .export-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .export-row-label {
+    flex: auto;
+  }
+
+  .export-row .slider-value {
+    flex-basis: 110px;
+  }
 }
