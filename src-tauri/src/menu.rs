@@ -69,9 +69,9 @@ pub fn set_recent(app: &AppHandle, paths: &[String]) -> tauri::Result<()> {
         menu.remove(&item)?;
     }
     for path in paths {
-        let mut tail: Vec<&str> = path.rsplit('/').take(2).collect();
+        let mut tail: Vec<&str> = path.rsplit(std::path::MAIN_SEPARATOR).take(2).collect();
         tail.reverse();
-        let label = tail.join("/");
+        let label = tail.join(std::path::MAIN_SEPARATOR_STR);
         menu.append(&MenuItemBuilder::with_id(format!("{RECENT_PREFIX}{path}"), label).build(app)?)?;
     }
     menu.set_enabled(!paths.is_empty())

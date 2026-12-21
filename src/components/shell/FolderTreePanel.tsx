@@ -1,3 +1,4 @@
+import { folderCrumbs } from "../../state/paths";
 import { IconPin, IconPinned } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 
@@ -40,7 +41,7 @@ function FolderRow({ path }: { path: string }) {
   return (
     <div className="tree-row folder-row">
       <button className="tree-label" onClick={() => void openFolder(path, false)} title={path}>
-        {path.split("/").filter(Boolean).pop()}
+        {folderCrumbs(path).pop()?.label}
       </button>
       <PinButton path={path} />
     </div>
@@ -102,10 +103,10 @@ export function FolderTreePanel() {
     );
   }
 
-  const segments = folderPath.split("/").filter(Boolean);
+  const segments = folderCrumbs(folderPath);
   const shown = segments.slice(-CRUMB_SEGMENTS);
   const hidden = segments.length - shown.length;
-  const pathTo = (index: number) => "/" + segments.slice(0, hidden + index + 1).join("/");
+  const pathTo = (index: number) => segments[hidden + index]?.path ?? folderPath;
 
   return (
     <div className="folder-tree">
@@ -123,13 +124,13 @@ export function FolderTreePanel() {
             i < shown.length - 1 ? (
               <span key={pathTo(i)}>
                 <button className="crumb" onClick={() => void openFolder(pathTo(i), recursive)}>
-                  {segment}
+                  {segment.label}
                 </button>
                 <span className="crumb-sep">/</span>
               </span>
             ) : (
               <span key={pathTo(i)} className="crumb-current">
-                {segment}
+                {segment.label}
               </span>
             ),
           )}

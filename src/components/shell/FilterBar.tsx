@@ -1,3 +1,4 @@
+import { folderCrumbs } from "../../state/paths";
 import { literalInput } from "../literalInput";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from "react";
 
@@ -153,7 +154,7 @@ function ScopeChip({ scope }: { scope: Scope }) {
   const chipKey = scope.kind === "folder" ? "path" : scope.sourceId;
   const value =
     scope.kind === "folder"
-      ? scope.path.split("/").filter(Boolean).slice(-2).join("/") +
+      ? folderCrumbs(scope.path).slice(-2).map((part) => part.label).join("/").replace(/\/$/, "") +
         (scope.recursive ? "/**" : "/")
       : scope.label;
   return (

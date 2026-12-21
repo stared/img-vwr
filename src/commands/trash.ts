@@ -1,3 +1,4 @@
+import { folderCrumbs } from "../state/paths";
 import { confirm, message } from "@tauri-apps/plugin-dialog";
 
 import { api, type FileEntry } from "../ipc";
@@ -40,7 +41,7 @@ async function trashSelection(): Promise<void> {
   const outcome = await api.deleteFiles(files.map((f) => f.path));
   useAppStore.getState().deleted(outcome.removed);
   if (outcome.failed.length > 0) {
-    const lines = outcome.failed.map((f) => `${f.path.split("/").pop() ?? f.path}: ${f.error}`);
+    const lines = outcome.failed.map((f) => `${folderCrumbs(f.path).pop()?.label ?? f.path}: ${f.error}`);
     await message(lines.join("\n"), { title: "Some files stayed where they were", kind: "error" });
   }
 }
