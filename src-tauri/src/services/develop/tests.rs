@@ -90,7 +90,7 @@ fn sample(dir: &Path, name: &str) -> std::path::PathBuf {
 #[test]
 fn frame_token_parses_out_of_the_url_the_frontend_builds() {
     // Must stay in step with `developFrameUrl` in src/ipc/index.ts.
-    assert_eq!(parse_frame_token("/frame/42"), Some(42));
+    assert_eq!(parse_frame_token("/42"), Some(42));
 }
 
 #[test]
@@ -307,6 +307,24 @@ fn rendering_produces_an_addressable_frame() {
     assert_eq!(&bytes[..2], &[0xFF, 0xD8], "JPEG magic");
     // Fetching does not consume it: the webview may load the URL twice.
     assert!(svc.frame(frame.token).is_some());
+}
+
+#[test]
+fn exposure_changes_the_preview_pixels_for_jpeg_and_png() {
+    let (dir, svc) = service();
+    for name in ["sample.jpg", "sample.png"] {
+        let path = sample(dir.path(), name);
+        let path = path.to_str().unwrap();
+        let preview = |exposure| {
+            let mut settings = svc.state(path).unwrap().settings;
+            settings.params.exposure = exposure;
+            let frame = svc.render(path, &settings, 30, Overlay::None, Region::FULL).unwrap();
+            let token = parse_frame_token(&format!("/{}", frame.token)).unwrap();
+            let bytes = svc.frame(token).unwrap();
+            image::load_from_memory(&bytes).unwrap().to_luma8()[(15, 10)][0]
+        };
+        assert!(preview(1.0) > preview(0.0), "{name} should get brighter");
+    }
 }
 
 #[test]

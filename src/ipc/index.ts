@@ -107,10 +107,10 @@ export async function developCrops(paths: string[]): Promise<Record<string, Crop
   return defined(unwrap(await commands.developCrops(paths)));
 }
 
-
 /** The per-render token stops the webview's image cache from serving the previous edit. */
 export function developFrameUrl(token: number): string {
-  return `develop://localhost/frame/${token}`;
+  // WebView2 routes custom protocols through http://develop.localhost.
+  return convertFileSrc(String(token), "develop");
 }
 
 /** Sources hand out web URLs; everything else is a path on this machine. */
