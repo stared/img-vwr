@@ -17,7 +17,9 @@ Open [GitHub Releases](https://github.com/stared/img-vwr/releases) and expand **
 
 These builds lack a verified publisher signature and Apple notarization. Your system may warn you or block the app from opening.
 
-**Photo formats** include JPEG, PNG, WebP and GIF. AVIF support depends on your system. Camera RAW editing, face detection and copying files to the clipboard currently require macOS. Supported RAW cameras depend on your macOS version.
+**Photo formats** include JPEG, PNG, WebP and GIF. AVIF support depends on your system. Face detection and copying files to the clipboard currently require macOS.
+
+**RAW photos** use the sensor data on supported Macs. Camera support depends on your macOS version. On Windows and Linux, imgvwr can open some RAW files using the JPEG preview stored inside. Darkroom shows the preview’s resolution. Edits and exports use those pixels, which may be smaller than the original. If the preview is missing or too small, open the separate camera JPEG if you have one.
 
 ## Pick your favorites
 

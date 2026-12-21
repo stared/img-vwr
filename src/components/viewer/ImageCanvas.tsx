@@ -1,3 +1,4 @@
+import { isMac } from "../../platform";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { effectiveDims } from "../../state/derived";
@@ -79,8 +80,9 @@ export function ImageCanvas() {
   const session = useDevelopStore((s) => s.session?.path === entry?.path ? s.session : null);
   const directPath = useDevelopStore((s) => s.directPath);
   const navigating = useDevelopStore((s) => s.navigating);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<string | null>(null);
-  useLayoutEffect(() => setLoaded(null), [entry?.path]);
+  useLayoutEffect(() => { setLoaded(null); setFailedSrc(null); }, [entry?.path]);
   const requestRender = useDevelopStore((s) => s.requestRender);
   const requestDetail = useDevelopStore((s) => s.requestDetail);
   const clearDetail = useDevelopStore((s) => s.clearDetail);
@@ -338,7 +340,12 @@ export function ImageCanvas() {
   const pending = isLocal(entry.path) && !session && directPath !== entry.path;
   const developed = session !== null && (cropping || needsDevelopedFrame(session));
   const frame = developed && session ? session.frame : null;
-  const src = frame ? developFrameUrl(frame.token) : pending || developed ? null : fileUrl(entry.path);
+  const unsupportedRaw = !pending && !session && isLocal(entry.path) && isRawEntry(entry);
+  const src = frame ? developFrameUrl(frame.token) :
+    pending || developed || unsupportedRaw ? null : fileUrl(entry.path);
+  const error = unsupportedRaw
+    ? isMac ? "Couldn’t open this RAW file." : "No readable embedded JPEG. Try the camera’s JPEG instead."
+    : src ? (src === failedSrc ? "Couldn’t display this image." : null) : session?.error;
 
   // The viewport works in real image pixels; the transform must undo the preview frame's own downscale.
   const shown =
@@ -379,13 +386,19 @@ export function ImageCanvas() {
         useAppStore.getState().setImageMenu({ x: e.clientX, y: e.clientY });
       }}
     >
-      {(!src || loaded !== entry.path) && <QuickPreview path={entry.path} name={entry.name} />}
+      {error ? (
+        <p className="canvas-waiting" role="alert">
+          <span className="canvas-waiting-name">{entry.name}</span>
+          <span>{error}</span>
+        </p>
+      ) : (!src || loaded !== entry.path) && <QuickPreview path={entry.path} name={entry.name} />}
       {src && (
         <img
           key={entry.path}
           src={src}
           alt={entry.name}
           onLoad={(e) => {
+            setFailedSrc(null);
             setLoaded(entry.path);
             imageLoaded({
               // Report the real image size, not the downscaled preview's.
@@ -395,6 +408,7 @@ export function ImageCanvas() {
           }}
           // An evicted frame token errors; ask again rather than leave a black canvas.
           onError={() => {
+            setFailedSrc(src);
             if (frame !== null) frameLost();
           }}
           draggable={false}
@@ -402,7 +416,7 @@ export function ImageCanvas() {
             transform: view
               ? `translate(${view.tx}px, ${view.ty}px) scale(${view.scale * previewScale})${turn}`
               : undefined,
-            visibility: view ? "visible" : "hidden",
+            visibility: view && src !== failedSrc ? "visible" : "hidden",
           }}
         />
       )}

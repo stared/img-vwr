@@ -1,3 +1,4 @@
+import { isMac } from "../../platform";
 import { useId, useState, type ReactNode } from "react";
 import { isLocal } from "../../ipc";
 
@@ -86,8 +87,8 @@ export function DevelopPanel() {
   const active = presetOf(settings, presets);
   const baseline = baselineOf(settings, presets);
   // A raw opens with a non-identity look, so "untouched" means at-opening, not the identity edit.
-  const untouched = !info.edited && isAtOpening(session);
   const cropped = isCropped(settings.crop);
+  const untouched = !info.edited && !cropped && isAtOpening(session);
   const developedSize = displayedSize(info, settings.crop);
 
   const renderParam = (spec: ParamSpec) => {
@@ -134,6 +135,9 @@ export function DevelopPanel() {
         </button>
       </div>
 
+      {!isMac && info.needsRender && (
+        <p className="develop-note">Editing embedded JPEG · {info.width} × {info.height} px</p>
+      )}
       {autoError && <p className="develop-error" role="alert">{autoError}</p>}
       {session.error !== null && <p className="develop-error" role="alert">{session.error}</p>}
 
@@ -154,7 +158,7 @@ export function DevelopPanel() {
           </button>
       }>
         {/* Presets are sensor-pixels only: a finished JPEG already has the camera's rendering baked in. */}
-        {presets.length > 0 && info.needsRender && (
+        {isMac && presets.length > 0 && info.needsRender && (
           <label className="develop-field">
             <span>Look</span>
             <select value={active?.id ?? ""} onChange={(event) => applyPreset(event.target.value)}>
@@ -344,7 +348,7 @@ export function DevelopPanel() {
         </div>
       )}
 
-        {info.needsRender && session.frame && (
+        {isMac && info.needsRender && session.frame && (
           <p className="develop-note">
             {session.frame.source === "cameraJpeg"
               ? "showing the camera's own JPEG — exact until a knob moves"

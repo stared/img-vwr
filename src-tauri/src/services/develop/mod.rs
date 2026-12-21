@@ -199,7 +199,7 @@ impl DevelopService {
         let (tuning, flat) = self.tuning_for(path, scene.as_ref());
         // A flat decode is the system decoder failing silently (pixel-shift brackets); the embedded JPEG opens instead.
         let (scene, tuning) = if flat {
-            match embedded_fallback(path) {
+            match imgvwr_raw::embedded_scene(Path::new(path)) {
                 Some(fallback) => (fallback, None),
                 None => (scene, tuning),
             }
@@ -747,7 +747,7 @@ fn lens_focal(path: &str) -> f32 {
 }
 
 fn camera_jpeg_scene(path: &str) -> Option<Box<dyn SceneImage>> {
-    sibling_camera_jpeg(path).or_else(|| embedded_fallback(path))
+    sibling_camera_jpeg(path).or_else(|| imgvwr_raw::embedded_scene(Path::new(path)))
 }
 
 /// Same stem is not enough — the EXIF capture time must agree too.
@@ -775,20 +775,6 @@ fn sibling_camera_jpeg(path: &str) -> Option<Box<dyn SceneImage>> {
     None
 }
 
-fn embedded_fallback(path: &str) -> Option<Box<dyn SceneImage>> {
-    let bytes = imgvwr_raw::embedded_jpeg(Path::new(path))?;
-    let img = image::load_from_memory(&bytes).ok()?;
-    let orientation = imgvwr_core::read_meta(Path::new(path))
-        .ok()
-        .and_then(|m| m.exif)
-        .map(|e| e.orientation)
-        .unwrap_or(1);
-    Some(imgvwr_core::image_scene::scene_from_rgba(apply_orientation(
-        img.into_rgba8(),
-        orientation,
-    )))
-}
-
 /// Deliberately neutral: thumbnails show the photograph, not the edit, so the cache stays valid while the user works.
 pub fn thumbnail_via_develop(
     registry: &SceneRegistry,
@@ -798,7 +784,7 @@ pub fn thumbnail_via_develop(
     let scene = registry.open(path).map_err(|e| e.to_string())?;
     let measured = measure_tuning_checked(&path.to_string_lossy(), scene.as_ref());
     let (scene, tuning) = match measured {
-        Some((_, true)) => match embedded_fallback(&path.to_string_lossy()) {
+        Some((_, true)) => match imgvwr_raw::embedded_scene(path) {
             Some(fallback) => (fallback, None),
             None => (scene, measured.map(|(t, _)| t)),
         },

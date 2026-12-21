@@ -540,3 +540,43 @@ fn raster_budget_keeps_recent_photos_and_leaves_sensor_scenes_alone() {
     trim_scenes(&mut open, 1);
     assert_eq!(open.len(), 2);
 }
+
+#[test]
+fn embedded_preview_opens_edits_and_exports_without_a_sensor_decoder() {
+    use crate::services::export::{ExifSource, ExportSize};
+
+    let dir = tempfile::tempdir().unwrap();
+    let registry = Arc::new(SceneRegistry::new(vec![Arc::new(imgvwr_raw::EmbeddedJpegFormat)]));
+    let svc = DevelopService::new(registry.clone(), &dir.path().join("preview.db")).unwrap();
+    let raw = dir.path().join("preview.NEF");
+    std::fs::write(&raw, b"no preview").unwrap();
+    let path = raw.to_str().unwrap();
+    assert!(svc.state(path).is_err());
+
+    // A little-endian TIFF directory pointing to a real JPEG at byte 38.
+    let jpeg = std::fs::read(sample(dir.path(), "other.jpg")).unwrap();
+    let mut bytes = b"II\x2a\0\x08\0\0\0\x02\0".to_vec();
+    for (tag, value) in [(0x0201u16, 38), (0x0202, jpeg.len() as u32)] {
+        bytes.extend(tag.to_le_bytes());
+        bytes.extend([4, 0, 1, 0, 0, 0]);
+        bytes.extend(value.to_le_bytes());
+    }
+    bytes.extend([0; 4]);
+    bytes.extend(jpeg);
+    std::fs::write(&raw, &bytes).unwrap();
+    assert!(!thumbnail_via_develop(&registry, &raw, 30).unwrap().is_empty());
+    let info = svc.state(path).unwrap();
+    assert!(info.needs_render);
+    assert_eq!((info.width, info.height), (60, 40));
+    let mut settings = info.settings;
+    settings.params.exposure = 1.0;
+    svc.save_settings(path, &settings).unwrap();
+    let out = svc.export(
+        &ExportJob::Render { path: path.into(), exif: ExifSource::None },
+        &plan(dir.path(), ExportFormat::Png, ExportSize::Full),
+    ).unwrap();
+    let image = image::open(out.path).unwrap().to_luma8();
+    assert_eq!(image.dimensions(), (60, 40));
+    assert!(image[(30, 20)][0] > 120);
+    assert_eq!(std::fs::read(raw).unwrap(), bytes);
+}

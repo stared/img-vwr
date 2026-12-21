@@ -5,6 +5,7 @@ edition = "2021"
 description = "RAW format plugin for imgvwr: decodes camera raw files to scene-linear pixels."
 
 [dependencies]
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 imgvwr-core = { path = "../imgvwr-core" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -15,5 +16,4 @@ objc2-core-image = { version = "0.3.2", features = ["CIRAWFilter", "CIFilter", "
 objc2-foundation = { version = "0.3.2", features = ["NSURL", "NSString", "NSDictionary", "NSValue", "NSGeometry"] }
 
 [dev-dependencies]
-image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 serde_json = "1"

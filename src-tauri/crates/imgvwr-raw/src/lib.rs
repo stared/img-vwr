@@ -27,7 +27,7 @@ pub fn raw_dimensions(path: &std::path::Path) -> Option<(u32, u32)> {
     }
 }
 
-/// Off macOS this is a plugin that claims nothing, so raw files degrade instead of the build failing.
+/// Where the sensor decoder is unavailable, use the camera preview at its own resolution.
 pub fn raw_format() -> Box<dyn SceneFormat> {
     #[cfg(target_os = "macos")]
     {
@@ -35,29 +35,44 @@ pub fn raw_format() -> Box<dyn SceneFormat> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        Box::new(UnsupportedRawFormat)
+        Box::new(EmbeddedJpegFormat)
     }
 }
 
-#[cfg(not(target_os = "macos"))]
-struct UnsupportedRawFormat;
+pub struct EmbeddedJpegFormat;
 
-#[cfg(not(target_os = "macos"))]
-impl SceneFormat for UnsupportedRawFormat {
+impl SceneFormat for EmbeddedJpegFormat {
     fn id(&self) -> &'static str {
-        "raw-unsupported"
+        "raw-embedded-jpeg"
     }
 
-    fn probe(&self, _ext: &str, _magic: &[u8]) -> bool {
-        false
+    fn probe(&self, ext: &str, _magic: &[u8]) -> bool {
+        is_raw_extension(ext)
     }
 
     fn open(
         &self,
-        _path: &std::path::Path,
+        path: &std::path::Path,
     ) -> Result<Box<dyn imgvwr_core::SceneImage>, imgvwr_core::SceneError> {
-        Err(imgvwr_core::SceneError::Unsupported)
+        embedded_scene(path).ok_or_else(|| {
+            imgvwr_core::SceneError::Open("No readable embedded JPEG in this RAW file".into())
+        })
     }
+}
+
+/// Also used when Core Image returns a flat frame for a pixel-shift bracket.
+pub fn embedded_scene(path: &std::path::Path) -> Option<Box<dyn imgvwr_core::SceneImage>> {
+    let bytes = embedded_jpeg(path)?;
+    let img = image::load_from_memory(&bytes).ok()?;
+    let orientation = imgvwr_core::read_meta(path)
+        .ok()
+        .and_then(|m| m.exif)
+        .map(|e| e.orientation)
+        .unwrap_or(1);
+    Some(imgvwr_core::image_scene::scene_from_rgba(imgvwr_core::thumbs::apply_orientation(
+        img.into_rgba8(),
+        orientation,
+    )))
 }
 
 #[cfg(test)]
