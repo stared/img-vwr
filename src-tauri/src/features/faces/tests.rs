@@ -95,3 +95,25 @@ fn renaming_an_unknown_cluster_is_an_error_not_a_panic() {
     let (_dir, svc) = service();
     assert!(svc.rename("7", "Ania", 0.38).is_err());
 }
+
+#[test]
+fn portrait_uses_the_final_group_and_prefers_prominent_faces() {
+    let mut faces = vec![
+        ("a".into(), "first".into(), Role::Solo),
+        ("b".into(), "center".into(), Role::Few),
+        ("c".into(), "last".into(), Role::Solo),
+    ];
+    let vectors = vec![
+        Arc::new(vec![0.8, 0.6]),
+        Arc::new(vec![1.0, 0.0]),
+        Arc::new(vec![0.8, -0.6]),
+    ];
+    let centroid = [2.6, 0.0];
+    assert_eq!(portrait(&faces, &vectors, &centroid), "center");
+    faces[1].2 = Role::Background;
+    assert_eq!(portrait(&faces, &vectors, &centroid), "first");
+    for face in &mut faces {
+        face.2 = Role::Background;
+    }
+    assert_eq!(portrait(&faces, &vectors, &centroid), "center");
+}

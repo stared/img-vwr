@@ -1,3 +1,6 @@
+import { IconPhotoEdit } from "@tabler/icons-react";
+import { PortraitPicker } from "./PortraitPicker";
+import { chosenPortrait, usePortraits } from "./portraits";
 import { literalInput } from "../../components/literalInput";
 import { useEffect, useRef, useState } from "react";
 
@@ -93,7 +96,11 @@ export function PeoplePanel() {
   const picked = (id: string) => pick.who !== "any" && pick.who.includes(id);
   const toggle = (id: string) => setSelectValues("person", encodePick(withPersonToggled(pick, id)));
   const [editing, setEditing] = useState<string | null>(null);
+  const choices = usePortraits((s) => s.choices);
+  const [choosing, setChoosing] = useState<PersonCluster | null>(null);
   const [draft, setDraft] = useState("");
+
+  useEffect(() => setChoosing(null), [epoch]);
 
   // Photos appearing on disk later re-fire this through the entryCount dependency.
   const indexedFor = useRef<string | null>(null);
@@ -156,6 +163,7 @@ export function PeoplePanel() {
 
   return (
     <div className="people-panel">
+      {choosing && <PortraitPicker person={choosing} dismiss={() => setChoosing(null)} />}
       {indexing && (
         <p className="panel-hint">
           looking for faces… {progress.done} of {progress.total} photographs
@@ -169,7 +177,7 @@ export function PeoplePanel() {
           {people.map((person) =>
             editing === person.id ? (
               <div key={person.id} className="person-chip">
-                <img src={fileUrl(person.cover)} alt={personLabel(person)} draggable={false} />
+                <img src={fileUrl(chosenPortrait(person, choices) ?? person.cover)} alt={personLabel(person)} draggable={false} />
                 <input
                   {...literalInput}
                   className="person-name-input"
@@ -185,24 +193,40 @@ export function PeoplePanel() {
                 <CountsRow person={person} />
               </div>
             ) : (
-              <button
+              <div
                 key={person.id}
-                className={`person-chip ${picked(person.id) ? "active" : ""}`}
-                onClick={() => toggle(person.id)}
+                className="person-card"
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setChoosing(person);
+                }}
               >
-                <img src={fileUrl(person.cover)} alt={personLabel(person)} draggable={false} />
-                <span
-                  className="person-name"
-                  title={`${personLabel(person)} — click to name. Matching names merge people.`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    startEditing(person);
-                  }}
+                <button
+                  className={`person-chip ${picked(person.id) ? "active" : ""}`}
+                  onClick={() => toggle(person.id)}
                 >
-                  {personLabel(person)}
-                </span>
-                <CountsRow person={person} />
-              </button>
+                  <img src={fileUrl(chosenPortrait(person, choices) ?? person.cover)} alt={personLabel(person)} draggable={false} />
+                  <span
+                    className="person-name"
+                    title={`${personLabel(person)} — click to name. Matching names merge people.`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      startEditing(person);
+                    }}
+                  >
+                    {personLabel(person)}
+                  </span>
+                  <CountsRow person={person} />
+                </button>
+                <button
+                  className="portrait-edit"
+                  title="Choose portrait"
+                  aria-label={`Choose portrait for ${personLabel(person)}`}
+                  onClick={() => setChoosing(person)}
+                >
+                  <IconPhotoEdit size={15} />
+                </button>
+              </div>
             ),
           )}
         </div>

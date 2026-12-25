@@ -479,11 +479,9 @@ impl FaceService {
             centroid: Vec<f32>,
             /// Cached |centroid|: recomputing it per face × cluster dominated clustering.
             centroid_norm: f32,
-            members: u32,
             faces: Vec<(String, String, Role)>, // (photo, crop, role)
             /// Kept for average-linkage merging.
             vectors: Vec<Arc<Vec<f32>>>,
-            best: (f32, String), // closest crop to centroid = cover
             name: Option<String>,
         }
 
@@ -530,26 +528,20 @@ impl FaceService {
                     .filter(|&(_, sim)| sim >= threshold)
                     .reduce_with(|a, b| if b.1 > a.1 || (b.1 == a.1 && b.0 < a.0) { b } else { a });
                 match best {
-                    Some((ci, sim)) => {
+                    Some((ci, _)) => {
                         let c = &mut clusters[ci];
                         for (acc, v) in c.centroid.iter_mut().zip(vector.iter()) {
                             *acc += v;
                         }
                         c.centroid_norm = norm(&c.centroid);
-                        c.members += 1;
                         c.faces.push((path.clone(), face.crop.clone(), role));
                         c.vectors.push(Arc::clone(&vector));
-                        if sim > c.best.0 {
-                            c.best = (sim, face.crop.clone());
-                        }
                     }
                     None => clusters.push(Cluster {
                         centroid: vector.to_vec(),
                         centroid_norm: norm(&vector),
-                        members: 1,
                         faces: vec![(path.clone(), face.crop.clone(), role)],
                         vectors: vec![Arc::clone(&vector)],
-                        best: (1.0, face.crop.clone()),
                         name: None,
                     }),
                 }
@@ -579,12 +571,8 @@ impl FaceService {
                     for (acc, v) in host.centroid.iter_mut().zip(absorbed.centroid.iter()) {
                         *acc += v;
                     }
-                    host.members += absorbed.members;
                     host.faces.extend(absorbed.faces);
                     host.vectors.extend(absorbed.vectors);
-                    if absorbed.best.0 > host.best.0 {
-                        host.best = absorbed.best;
-                    }
                     means[i] = sample_mean(&host.vectors);
                     merged_any = true;
                 }
@@ -629,12 +617,8 @@ impl FaceService {
                     for (acc, v) in host.centroid.iter_mut().zip(absorbed.centroid.iter()) {
                         *acc += v;
                     }
-                    host.members += absorbed.members;
                     host.faces.extend(absorbed.faces);
                     host.vectors.extend(absorbed.vectors);
-                    if absorbed.best.0 > host.best.0 {
-                        host.best = absorbed.best;
-                    }
                 } else {
                     j += 1;
                 }
@@ -700,20 +684,13 @@ impl FaceService {
                     }
                 }
             }
-            // Spread, not the first few: mistakes cluster at the tail.
-            let step = (c.faces.len() / 8).max(1);
-            let chips: Vec<String> = c
-                .faces
-                .iter()
-                .step_by(step)
-                .take(8)
-                .map(|(_, crop, _)| crop.clone())
-                .collect();
+            let cover = portrait(&c.faces, &c.vectors, &c.centroid);
+            let chips = c.faces.iter().map(|(_, crop, _)| crop.clone()).collect();
             out.push(PersonCluster {
                 // Unnamed clusters get a bare number; the filter chip already says "person:".
                 id: c.name.clone().unwrap_or_else(|| format!("{}", i + 1)),
                 name: c.name.clone(),
-                cover: c.best.1.clone(),
+                cover,
                 chips,
                 solo: of_role(Role::Solo),
                 few: of_role(Role::Few),
@@ -736,6 +713,24 @@ impl FaceService {
             .collect();
         Ok(out)
     }
+}
+
+/// Choose after all merges. Prefer a prominent face, then the most representative
+/// one. Unit vectors share the same centroid divisor, so a dot product suffices.
+fn portrait(faces: &[(String, String, Role)], vectors: &[Arc<Vec<f32>>], centroid: &[f32]) -> String {
+    faces
+        .iter()
+        .zip(vectors)
+        .map(|((_, crop, role), vector)| {
+            (*role != Role::Background, imgvwr_embed::dot(centroid, vector), crop)
+        })
+        .max_by(|a, b| {
+            a.0.cmp(&b.0)
+                .then_with(|| a.1.total_cmp(&b.1))
+                .then_with(|| b.2.cmp(a.2))
+        })
+        .map(|(_, _, crop)| crop.clone())
+        .unwrap_or_default()
 }
 
 /// Unnamed people keep the number of the previous cluster they mostly continue, so a re-cluster

@@ -140,3 +140,82 @@
   gap: 3px;
   color: var(--text-dim);
 }
+
+.person-card {
+  position: relative;
+  min-width: 0;
+}
+
+.person-card .person-chip {
+  width: 100%;
+}
+
+.portrait-edit {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg-overlay);
+  opacity: 0;
+}
+
+.person-card:hover .portrait-edit,
+.person-card:focus-within .portrait-edit {
+  opacity: 1;
+}
+
+.portrait-picker {
+  margin: auto;
+  width: min(540px, 94vw);
+  background: var(--bg-overlay);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.portrait-picker::backdrop {
+  background: #0008;
+}
+
+.portrait-picker header {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  gap: 8px;
+}
+
+.portrait-picker strong {
+  margin-right: auto;
+}
+
+.portrait-picker button {
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.portrait-picker button:hover,
+.portrait-picker button[aria-pressed="true"] {
+  border-color: var(--accent-text);
+}
+
+.portrait-picker > div {
+  padding: 4px 12px 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
+.portrait-picker img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+}
