@@ -32,13 +32,15 @@ type Phase =
 
 function Row({
   label,
+  disabled = false,
   children,
 }: {
   label: string;
+  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="export-row">
+    <div className="export-row" inert={disabled}>
       <span className="export-row-label">{label}</span>
       <div className="export-row-choices">{children}</div>
     </div>
@@ -167,6 +169,7 @@ function ExportSheet() {
     if (typeof picked === "string") setFolder(picked);
   };
 
+  const useCameraJpg = options.format.kind === "jpeg" && options.unedited === "camera-jpg";
   const quality = options.format.kind === "jpeg" ? options.format.quality : null;
 
   return (
@@ -210,27 +213,25 @@ function ExportSheet() {
               </Choice>
             </Row>
 
-            {options.format.kind === "jpeg" && (
-              <Row label="quality">
-                <Slider
-                  label=""
-                  accessibleLabel="JPEG quality"
-                  value={quality ?? 90}
-                  neutral={QUALITY_MIN}
-                  min={QUALITY_MIN}
-                  max={QUALITY_MAX}
-                  step={1}
-                  display={qualityLabel(quality ?? 90)}
-                  parse={parseNumber}
-                  ticks={QUALITY_MARKS.map((mark) => ({ at: mark.at, title: mark.note }))}
-                  layout="inline"
-                  title="How hard the JPEG encoder squeezes. The marks are the qualities people actually use; anything between them is a real answer too."
-                  onChange={(next) =>
-                    setOptions({ ...options, format: { kind: "jpeg", quality: next } })
-                  }
-                />
-              </Row>
-            )}
+            <Row label="quality" disabled={options.format.kind === "png"}>
+              <Slider
+                label=""
+                accessibleLabel="JPEG quality"
+                value={quality ?? 90}
+                neutral={QUALITY_MIN}
+                min={QUALITY_MIN}
+                max={QUALITY_MAX}
+                step={1}
+                display={qualityLabel(quality ?? 90)}
+                parse={parseNumber}
+                ticks={QUALITY_MARKS.map((mark) => ({ at: mark.at, title: mark.note }))}
+                layout="inline"
+                title="How hard the JPEG encoder squeezes. The marks are the qualities people actually use; anything between them is a real answer too."
+                onChange={(next) =>
+                  setOptions({ ...options, format: { kind: "jpeg", quality: next } })
+                }
+              />
+            </Row>
 
             <Row label="longest edge">
               <Slider
@@ -261,35 +262,22 @@ function ExportSheet() {
               />
             </Row>
 
-            {options.format.kind === "jpeg" && (
-              <Row label="unedited">
-                <Choice
-                  on={options.unedited === "camera-jpg"}
-                  title="Use the original JPEG when available. Full-size JPEGs are copied unchanged."
-                  onClick={() => setOptions({ ...options, unedited: "camera-jpg" })}
-                >
-                  the camera's JPG
-                </Choice>
-                <Choice
-                  on={options.unedited === "render"}
-                  title="Develop every frame through the same pipeline, so the whole set matches."
-                  onClick={() => setOptions({ ...options, unedited: "render" })}
-                >
-                  developed like the rest
-                </Choice>
-              </Row>
-            )}
-
-            <p className="export-summary" role="status">
-              {failedToLoad ? "Couldn’t load edits. Close Export and try again." :
-                candidates ? summaryOf(planned, options.size) : "Checking edits…"}
-            </p>
-            {!isMac && planned.some(({ job, entry }) => job.kind === "render" && isRawEntry(entry)) && (
-              <p className="export-note">RAW files use the embedded JPEG at its available resolution. Files without a readable preview will be skipped.</p>
-            )}
-            {options.size.kind === "full" && planned.some(({ job }) => job.kind === "copy") && (
-              <p className="export-note">Copied JPEGs keep their original quality.</p>
-            )}
+            <Row label="unedited" disabled={options.format.kind === "png"}>
+              <Choice
+                on={useCameraJpg}
+                title="Use the original JPEG when available. Full-size JPEGs are copied unchanged."
+                onClick={() => setOptions({ ...options, unedited: "camera-jpg" })}
+              >
+                the camera's JPG
+              </Choice>
+              <Choice
+                on={!useCameraJpg}
+                title="Develop every frame through the same pipeline, so the whole set matches."
+                onClick={() => setOptions({ ...options, unedited: "render" })}
+              >
+                developed like the rest
+              </Choice>
+            </Row>
 
             <div className="export-actions">
               <button type="button" className="export-folder" title={folder ?? ""} onClick={() => void chooseFolder()}>
@@ -305,6 +293,16 @@ function ExportSheet() {
                 Export
               </button>
             </div>
+            <p className="export-summary" role="status">
+              {failedToLoad ? "Couldn’t load edits. Close Export and try again." :
+                candidates ? summaryOf(planned, options.size) : "Checking edits…"}
+            </p>
+            {!isMac && planned.some(({ job, entry }) => job.kind === "render" && isRawEntry(entry)) && (
+              <p className="export-note">RAW files use the embedded JPEG at its available resolution. Files without a readable preview will be skipped.</p>
+            )}
+            {options.size.kind === "full" && planned.some(({ job }) => job.kind === "copy") && (
+              <p className="export-note">Copied JPEGs keep their original quality.</p>
+            )}
           </>
         )}
 

@@ -127,6 +127,18 @@
   font: inherit;
 }
 
+.crop-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 2px 8px 4px;
+}
+
+.develop-panel .crop-actions .develop-toggle {
+  margin: 0;
+  padding-inline: 2px;
+}
+
 .develop-crop-options {
   display: flex;
   align-items: center;

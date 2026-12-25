@@ -144,6 +144,7 @@ export function DevelopPanel() {
       <Group title="Tone" action={
           <button
             className="develop-toggle"
+            aria-busy={autoPending}
             disabled={autoPending}
             onClick={() => {
               setAutoPending(true);
@@ -154,7 +155,7 @@ export function DevelopPanel() {
             }}
             title="Automatically adjust exposure"
           >
-            {autoPending ? "Adjusting…" : "Auto"}
+            Auto
           </button>
       }>
         {/* Presets are sensor-pixels only: a finished JPEG already has the camera's rendering baked in. */}
@@ -210,34 +211,36 @@ export function DevelopPanel() {
         >
           {session.picking ? "Cancel picker" : "Pick neutral colour"}
         </button>
-        {session.picking && <p className="develop-note" role="status">Click a grey or white area in the photo.</p>}
         {PARAM_SPECS.filter((spec) => spec.key === "vibrance" || spec.key === "saturation").map(renderParam)}
       </Group>
 
       <Group title="Crop">
-        <button
-          className={cropping ? "develop-toggle armed" : "develop-toggle"}
-          title="Drag the handles to trim, the inside to move it, the outside to draw a new one. Enter keeps the crop, Escape puts back the one you started with."
-          onClick={() => setCropping(!cropping)}
-        >
-          {cropping ? "Done" : "Crop & straighten"}
-        </button>
-        <button
-          className="develop-toggle"
-          disabled={uprightPending}
-          onClick={() => {
-            // Entered first, so Escape puts back the crop from before the auto.
-            if (!cropping) setCropping(true);
-            setUprightPending(true);
-            setAutoError(null);
-            void autoUpright()
-              .catch(() => setAutoError("Auto straighten failed. Please try again."))
-              .finally(() => setUprightPending(false));
-          }}
-          title="Make the photograph's straight lines plumb and level: sets straighten, vertical and horizontal, and opens the crop to check them"
-        >
-          {uprightPending ? "Straightening…" : "Auto straighten"}
-        </button>
+        <div className="crop-actions">
+          <button
+            className={cropping ? "develop-toggle armed" : "develop-toggle"}
+            title="Drag the handles to trim, the inside to move it, the outside to draw a new one. Enter keeps the crop, Escape puts back the one you started with."
+            onClick={() => setCropping(!cropping)}
+          >
+            {cropping ? "Done" : "Crop & straighten"}
+          </button>
+          <button
+            className="develop-toggle"
+            aria-busy={uprightPending}
+            disabled={uprightPending}
+            onClick={() => {
+              // Entered first, so Escape puts back the crop from before the auto.
+              if (!cropping) setCropping(true);
+              setUprightPending(true);
+              setAutoError(null);
+              void autoUpright()
+                .catch(() => setAutoError("Auto straighten failed. Please try again."))
+                .finally(() => setUprightPending(false));
+            }}
+            title="Make the photograph's straight lines plumb and level: sets straighten, vertical and horizontal, and opens the crop to check them"
+          >
+            Auto straighten
+          </button>
+        </div>
         {cropping && (
           <>
             <button className="develop-toggle" onClick={cancelCrop}>Cancel</button>

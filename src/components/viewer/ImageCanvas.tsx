@@ -471,9 +471,6 @@ export function ImageCanvas() {
           <span className="across" style={{ top: "66.667%" }} />
         </div>
       )}
-      {developed && session !== null && (session.rendering || session.detailing) && (
-        <RenderMarker />
-      )}
       <ImageCaption entry={entry} />
       {/* The 1:1 detail is drawn on top of the preview, not instead of it, so panning never blanks. */}
       {!cropping && developed && detail !== null && view !== null && (
@@ -489,6 +486,11 @@ export function ImageCanvas() {
             height: detail.regionHeight * (shown?.height ?? 0) * view.scale,
           }}
         />
+      )}
+      {session?.picking ? (
+        <span className="canvas-marker" role="status">Click a grey or white area in the photo.</span>
+      ) : developed && session !== null && (session.rendering || session.detailing) && (
+        <RenderMarker />
       )}
     </div>
   );

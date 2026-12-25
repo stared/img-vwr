@@ -74,23 +74,6 @@ function TagToggles({ entry }: { entry: FileEntry }) {
 
   return (
     <div className="info-tags">
-      {matches.map((t) => {
-        const fill = fillOf(t);
-        return (
-          <button
-            key={t}
-            className={`tag-toggle ${fill}`}
-            title={fill === "all" ? `remove ${t}` : `add ${t}`}
-            onClick={() => {
-              setDraft("");
-              void toggle(t);
-            }}
-          >
-            <TagDot tag={t} fill={fill} />
-            {t}
-          </button>
-        );
-      })}
       <input
         {...literalInput}
         className="tag-new"
@@ -115,6 +98,23 @@ function TagToggles({ entry }: { entry: FileEntry }) {
           if (fillOf(tag) !== "all") void toggle(tag);
         }}
       />
+      {matches.map((t) => {
+        const fill = fillOf(t);
+        return (
+          <button
+            key={t}
+            className={`tag-toggle ${fill}`}
+            title={fill === "all" ? `remove ${t}` : `add ${t}`}
+            onClick={() => {
+              setDraft("");
+              void toggle(t);
+            }}
+          >
+            <TagDot tag={t} fill={fill} />
+            {t}
+          </button>
+        );
+      })}
     </div>
   );
 }

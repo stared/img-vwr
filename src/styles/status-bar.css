@@ -10,6 +10,17 @@
   color: var(--text-dim);
 }
 
+/* Metadata and ratings change with every photo. Keep the toggle at a fixed point. */
+.statusbar:has(.filmstrip-toggle) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.statusbar:has(.filmstrip-toggle) .status-right {
+  justify-self: end;
+  max-width: 100%;
+}
+
 .status-path,
 .status-name {
   min-width: 0;
@@ -32,6 +43,11 @@
     gap: 6px;
   }
 
+  .statusbar:has(.filmstrip-toggle) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .status-path:has(+ .filmstrip-toggle),
   .status-path:has(~ .status-right .status-name) {
     display: none;
   }
@@ -39,10 +55,6 @@
   .status-right {
     margin-left: auto;
     max-width: 100%;
-  }
-
-  .filmstrip-toggle ~ .status-right {
-    flex-shrink: 1;
   }
 }
 

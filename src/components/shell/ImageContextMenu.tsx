@@ -33,9 +33,11 @@ export function ImageContextMenu() {
   useLayoutEffect(() => {
     const node = menu.current;
     if (!node || !pos) return;
+    // A shorter submenu should stay at the parent menu’s visible origin.
+    const anchor = submenu === null ? pos : node.getBoundingClientRect();
     const position = () => {
-      node.style.left = String(Math.max(8, Math.min(pos.x, window.innerWidth - node.offsetWidth - 8))) + "px";
-      node.style.top = String(Math.max(8, Math.min(pos.y, window.innerHeight - node.offsetHeight - 8))) + "px";
+      node.style.left = String(Math.max(8, Math.min(anchor.x, window.innerWidth - node.offsetWidth - 8))) + "px";
+      node.style.top = String(Math.max(8, Math.min(anchor.y, window.innerHeight - node.offsetHeight - 8))) + "px";
     };
     position();
     window.addEventListener("resize", position);
