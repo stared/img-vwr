@@ -19,6 +19,7 @@ export function PortraitPicker({ person, dismiss }: { person: PersonCluster; dis
   useEffect(() => {
     const node = dialog.current;
     node?.showModal();
+    node?.focus();
     return () => node?.close();
   }, []);
 
@@ -54,7 +55,7 @@ export function PortraitPicker({ person, dismiss }: { person: PersonCluster; dis
       </header>
       {settings && (
         <section className="portrait-settings">
-          <img src={fileUrl(automatic)} alt="Automatic portrait preview" />
+          <img src={fileUrl(automatic)} alt="Automatic portrait preview" draggable={false} />
           <Slider
             label={`Likeness ${100 - sizeWeight}%`}
             accessibleLabel="Face size weight"

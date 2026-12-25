@@ -123,7 +123,14 @@ function App() {
   }, []);
 
   return (
-    <div className="app">
+    <div
+      className="app"
+      onContextMenu={(event) => {
+        // Keep editing, copying selected text, and link actions available.
+        if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable], a")) return;
+        if (window.getSelection()?.isCollapsed) event.preventDefault();
+      }}
+    >
       <div className="app-body">
         <Sidebar />
         <main className="main-pane">

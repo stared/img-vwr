@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  accent-color: var(--accent);
   --bg: #101114;
   --bg-overlay: #1c1d22;
   --border: #26272c;
@@ -25,12 +26,34 @@
   box-sizing: border-box;
 }
 
+/* Keep text editing native. Only the controls and images opt out of drag selection. */
+button, summary, [role="slider"], img {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 button {
+  appearance: none;
   font: inherit;
   color: inherit;
   background: none;
   border: none;
   cursor: pointer;
+}
+
+/* Opening a dialog should not highlight an action. Tab still marks the focused control. */
+dialog:focus {
+  outline: none;
+}
+
+:where(button, select, summary, a, input[type="checkbox"]):focus-visible {
+  outline: 1px solid var(--accent-text);
+  outline-offset: -1px;
+}
+
+:where(input, textarea)::selection {
+  color: var(--text);
+  background: var(--accent);
 }
 
 kbd {

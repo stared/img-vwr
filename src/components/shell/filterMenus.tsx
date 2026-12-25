@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 
+import { literalInput } from "../literalInput";
 import type { ImageMeta } from "../../ipc";
 import { getFilterField } from "../../registry/filters";
 import type { Dims } from "../../state/derived";
@@ -158,6 +159,7 @@ export function RangeMenuForm({ field, close }: { field: string; close: () => vo
         >
           <div className="range-value">
             <input
+              {...literalInput}
               type={spec.input}
               step="any"
               min="0"

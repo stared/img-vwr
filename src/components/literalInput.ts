@@ -4,4 +4,5 @@ export const literalInput = {
   autoCapitalize: "none",
   autoComplete: "off",
   spellCheck: false,
+  writingsuggestions: "false",
 } as const;
