@@ -6,6 +6,8 @@ export interface Panel {
   id: string;
   title: string;
   component: ComponentType;
+  /** Optional live status alongside the title in the left sidebar. */
+  Status?: ComponentType;
   /** Activity-bar glyph for left panels (chosen one at a time); null shows the title's first letter. */
   icon: ReactNode | null;
   /** Which shell edge hosts the panel. */

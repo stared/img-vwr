@@ -81,6 +81,12 @@ function PersonMenuItems() {
   );
 }
 
+function IndexProgress() {
+  const progress = usePeopleStore((s) => s.progress);
+  if (!progress || progress.done >= progress.total) return null;
+  return <span title="Looking for faces">{progress.done} / {progress.total}</span>;
+}
+
 export function registerPeople(): void {
   registerFilterField({
     kind: "flags",
@@ -97,6 +103,7 @@ export function registerPeople(): void {
     id: "people",
     title: "People",
     component: PeoplePanel,
+    Status: IndexProgress,
     icon: "☺",
     side: "left",
     order: 40,

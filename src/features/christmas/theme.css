@@ -5,7 +5,7 @@
   --gold: #dfbd80;
 }
 
-.christmas .sidebar,
+.christmas .sidebar:not(:has(.people-panel)),
 .christmas .statusbar {
   background-color: #101816;
   --border: #26342f;

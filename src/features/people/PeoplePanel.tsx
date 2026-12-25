@@ -166,11 +166,6 @@ export function PeoplePanel() {
   return (
     <div className="people-panel">
       {choosing && <PortraitPicker person={choosing} dismiss={() => setChoosing(null)} />}
-      {indexing && (
-        <p className="panel-hint">
-          looking for faces… {progress.done} of {progress.total} photographs
-        </p>
-      )}
       {!indexing && people !== null && people.length === 0 && (
         <p className="panel-hint">No faces found.</p>
       )}

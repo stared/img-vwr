@@ -50,7 +50,10 @@ export function Sidebar() {
       </nav>
       {active && (
         <>
-          <header className="sidebar-title">{active.title}</header>
+          <header className="sidebar-title">
+            {active.title}
+            {active.Status && <active.Status />}
+          </header>
           <div className="panel-body">
             <active.component />
           </div>

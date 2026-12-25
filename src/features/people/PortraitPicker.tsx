@@ -71,7 +71,7 @@ export function PortraitPicker({ person, dismiss }: { person: PersonCluster; dis
             title="Favor a typical likeness on the left or a larger face on the right."
             onChange={(sizeWeight) => usePortraits.setState({ sizeWeight })}
           />
-          <span>Applies to all automatic portraits. Manual picks stay fixed.</span>
+          <span>All auto portraits · manual picks stay fixed</span>
         </section>
       )}
       <div className="portrait-grid">

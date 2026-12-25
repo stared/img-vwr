@@ -115,6 +115,13 @@
   background: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
+.sidebar-title > span {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  font-weight: normal;
+}
+
 .sidebar-title {
   padding: 10px 12px 6px;
   font-size: 11px;
