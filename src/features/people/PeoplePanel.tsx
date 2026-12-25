@@ -1,6 +1,6 @@
-import { IconPhotoEdit } from "@tabler/icons-react";
+import { IconPencil } from "@tabler/icons-react";
 import { PortraitPicker } from "./PortraitPicker";
-import { chosenPortrait, usePortraits } from "./portraits";
+import { automaticPortrait, chosenPortrait, usePortraits } from "./portraits";
 import { literalInput } from "../../components/literalInput";
 import { useEffect, useRef, useState } from "react";
 
@@ -96,7 +96,9 @@ export function PeoplePanel() {
   const picked = (id: string) => pick.who !== "any" && pick.who.includes(id);
   const toggle = (id: string) => setSelectValues("person", encodePick(withPersonToggled(pick, id)));
   const [editing, setEditing] = useState<string | null>(null);
-  const choices = usePortraits((s) => s.choices);
+  const { choices, sizeWeight } = usePortraits();
+  const cover = (person: PersonCluster) =>
+    fileUrl(chosenPortrait(person, choices) ?? automaticPortrait(person.chips, sizeWeight));
   const [choosing, setChoosing] = useState<PersonCluster | null>(null);
   const [draft, setDraft] = useState("");
 
@@ -177,7 +179,7 @@ export function PeoplePanel() {
           {people.map((person) =>
             editing === person.id ? (
               <div key={person.id} className="person-chip">
-                <img src={fileUrl(chosenPortrait(person, choices) ?? person.cover)} alt={personLabel(person)} draggable={false} />
+                <img src={cover(person)} alt={personLabel(person)} draggable={false} />
                 <input
                   {...literalInput}
                   className="person-name-input"
@@ -205,7 +207,7 @@ export function PeoplePanel() {
                   className={`person-chip ${picked(person.id) ? "active" : ""}`}
                   onClick={() => toggle(person.id)}
                 >
-                  <img src={fileUrl(chosenPortrait(person, choices) ?? person.cover)} alt={personLabel(person)} draggable={false} />
+                  <img src={cover(person)} alt={personLabel(person)} draggable={false} />
                   <span
                     className="person-name"
                     title={`${personLabel(person)} — click to name. Matching names merge people.`}
@@ -224,7 +226,7 @@ export function PeoplePanel() {
                   aria-label={`Choose portrait for ${personLabel(person)}`}
                   onClick={() => setChoosing(person)}
                 >
-                  <IconPhotoEdit size={15} />
+                  <IconPencil size={15} stroke={2.2} />
                 </button>
               </div>
             ),

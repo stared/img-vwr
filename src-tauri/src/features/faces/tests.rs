@@ -30,7 +30,6 @@ fn person(id: &str, photos: &[&str]) -> PersonCluster {
     PersonCluster {
         id: id.into(),
         name: None,
-        cover: String::new(),
         chips: Vec::new(),
         photos: photos.iter().map(|p| p.to_string()).collect(),
         solo: Vec::new(),
@@ -97,23 +96,20 @@ fn renaming_an_unknown_cluster_is_an_error_not_a_panic() {
 }
 
 #[test]
-fn portrait_uses_the_final_group_and_prefers_prominent_faces() {
-    let mut faces = vec![
-        ("a".into(), "first".into(), Role::Solo),
-        ("b".into(), "center".into(), Role::Few),
-        ("c".into(), "last".into(), Role::Solo),
+fn portrait_scores_use_the_final_group_and_preserve_face_size() {
+    let faces = vec![
+        ("a".into(), "first".into(), Role::Solo, 0.5),
+        ("b".into(), "center".into(), Role::Few, 0.2),
+        ("c".into(), "last".into(), Role::Background, 0.08),
     ];
     let vectors = vec![
         Arc::new(vec![0.8, 0.6]),
         Arc::new(vec![1.0, 0.0]),
         Arc::new(vec![0.8, -0.6]),
     ];
-    let centroid = [2.6, 0.0];
-    assert_eq!(portrait(&faces, &vectors, &centroid), "center");
-    faces[1].2 = Role::Background;
-    assert_eq!(portrait(&faces, &vectors, &centroid), "first");
-    for face in &mut faces {
-        face.2 = Role::Background;
-    }
-    assert_eq!(portrait(&faces, &vectors, &centroid), "center");
+    let chips = portraits(&faces, &vectors, &[2.6, 0.0]);
+    assert_eq!(chips[0].size, 0.5);
+    assert!((chips[1].likeness - 1.0).abs() < 1e-6);
+    assert!(chips[1].likeness > chips[0].likeness);
+    assert!(chips[2].background);
 }

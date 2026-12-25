@@ -538,11 +538,12 @@ export type PersonCluster = {
 /**
  * A named person's id IS their name (it survives reclustering); unnamed clusters get run ordinals.
  */
-id: string; name: string | null; cover: string; chips: string[]; photos: string[]; solo: string[]; few: string[]; background: string[]; 
+id: string; name: string | null; chips: Portrait[]; photos: string[]; solo: string[]; few: string[]; background: string[]; 
 /**
  * Faceless photos near-identical to a member — the person turned away between shots.
  */
 implied: string[] }
+export type Portrait = { crop: string; likeness: number; size: number; background: boolean }
 export type Preset = { id: string; 
 /**
  * What the control says when this preset is the one in effect.

@@ -29,12 +29,20 @@ pub struct Face {
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
+pub struct Portrait {
+    pub crop: String,
+    pub likeness: f32,
+    pub size: f32,
+    pub background: bool,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 pub struct PersonCluster {
     /// A named person's id IS their name (it survives reclustering); unnamed clusters get run ordinals.
     pub id: String,
     pub name: Option<String>,
-    pub cover: String,
-    pub chips: Vec<String>,
+    pub chips: Vec<Portrait>,
     pub photos: Vec<String>,
     pub solo: Vec<String>,
     pub few: Vec<String>,
@@ -479,7 +487,7 @@ impl FaceService {
             centroid: Vec<f32>,
             /// Cached |centroid|: recomputing it per face × cluster dominated clustering.
             centroid_norm: f32,
-            faces: Vec<(String, String, Role)>, // (photo, crop, role)
+            faces: Vec<(String, String, Role, f32)>, // (photo, crop, role, face height)
             /// Kept for average-linkage merging.
             vectors: Vec<Arc<Vec<f32>>>,
             name: Option<String>,
@@ -534,13 +542,13 @@ impl FaceService {
                             *acc += v;
                         }
                         c.centroid_norm = norm(&c.centroid);
-                        c.faces.push((path.clone(), face.crop.clone(), role));
+                        c.faces.push((path.clone(), face.crop.clone(), role, face.height));
                         c.vectors.push(Arc::clone(&vector));
                     }
                     None => clusters.push(Cluster {
                         centroid: vector.to_vec(),
                         centroid_norm: norm(&vector),
-                        faces: vec![(path.clone(), face.crop.clone(), role)],
+                        faces: vec![(path.clone(), face.crop.clone(), role, face.height)],
                         vectors: vec![Arc::clone(&vector)],
                         name: None,
                     }),
@@ -631,7 +639,7 @@ impl FaceService {
             std::cmp::Reverse(
                 c.faces
                     .iter()
-                    .map(|(_, _, role)| match role {
+                    .map(|(_, _, role, _)| match role {
                         Role::Solo | Role::Few => 4u32,
                         Role::Background => 1u32,
                     })
@@ -656,7 +664,7 @@ impl FaceService {
             // Per photo, the BEST role this person has in it.
             let mut photos: Vec<String> = Vec::new();
             let mut role_by_photo: HashMap<String, Role> = HashMap::new();
-            for (photo, _, role) in &c.faces {
+            for (photo, _, role, _) in &c.faces {
                 if !photos.contains(photo) {
                     photos.push(photo.clone());
                 }
@@ -684,13 +692,11 @@ impl FaceService {
                     }
                 }
             }
-            let cover = portrait(&c.faces, &c.vectors, &c.centroid);
-            let chips = c.faces.iter().map(|(_, crop, _)| crop.clone()).collect();
+            let chips = portraits(&c.faces, &c.vectors, &c.centroid);
             out.push(PersonCluster {
                 // Unnamed clusters get a bare number; the filter chip already says "person:".
                 id: c.name.clone().unwrap_or_else(|| format!("{}", i + 1)),
                 name: c.name.clone(),
-                cover,
                 chips,
                 solo: of_role(Role::Solo),
                 few: of_role(Role::Few),
@@ -715,22 +721,23 @@ impl FaceService {
     }
 }
 
-/// Choose after all merges. Prefer a prominent face, then the most representative
-/// one. Unit vectors share the same centroid divisor, so a dot product suffices.
-fn portrait(faces: &[(String, String, Role)], vectors: &[Arc<Vec<f32>>], centroid: &[f32]) -> String {
+/// Measure against the final merged group. The UI can re-rank cached crops without reclustering.
+fn portraits(
+    faces: &[(String, String, Role, f32)],
+    vectors: &[Arc<Vec<f32>>],
+    centroid: &[f32],
+) -> Vec<Portrait> {
+    let length = norm(centroid);
     faces
         .iter()
         .zip(vectors)
-        .map(|((_, crop, role), vector)| {
-            (*role != Role::Background, imgvwr_embed::dot(centroid, vector), crop)
+        .map(|((_, crop, role, height), vector)| Portrait {
+            crop: crop.clone(),
+            likeness: imgvwr_embed::dot(centroid, vector) / length,
+            size: *height,
+            background: *role == Role::Background,
         })
-        .max_by(|a, b| {
-            a.0.cmp(&b.0)
-                .then_with(|| a.1.total_cmp(&b.1))
-                .then_with(|| b.2.cmp(a.2))
-        })
-        .map(|(_, _, crop)| crop.clone())
-        .unwrap_or_default()
+        .collect()
 }
 
 /// Unnamed people keep the number of the previous cluster they mostly continue, so a re-cluster

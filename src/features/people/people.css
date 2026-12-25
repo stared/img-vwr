@@ -160,12 +160,26 @@
   height: 24px;
   border-radius: 50%;
   background: var(--bg-overlay);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  transition: color 100ms, background-color 100ms;
   opacity: 0;
 }
 
 .person-card:hover .portrait-edit,
 .person-card:focus-within .portrait-edit {
   opacity: 1;
+}
+
+.portrait-edit:hover,
+.portrait-edit:focus-visible {
+  background: var(--accent);
+  border-color: var(--accent-text);
+  color: white;
+}
+
+.portrait-edit:active {
+  transform: scale(0.92);
 }
 
 .portrait-picker {
@@ -185,30 +199,80 @@
   display: flex;
   align-items: center;
   padding: 8px 12px;
-  gap: 8px;
+  gap: 4px;
+  font-size: 13px;
 }
 
 .portrait-picker strong {
   margin-right: auto;
 }
 
-.portrait-picker button {
+.portrait-picker .develop-toggle {
+  margin: 0;
+}
+
+.portrait-action {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--text-dim);
+  border-radius: 5px;
+}
+
+.portrait-action:hover,
+.portrait-action[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--border);
+}
+
+.portrait-settings {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  padding: 6px 16px 10px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.portrait-settings img {
+  grid-row: span 2;
+}
+
+.portrait-settings .slider {
+  padding: 0 0 4px;
+}
+
+.portrait-grid button {
+  position: relative;
   padding: 4px;
   border-radius: 6px;
   border: 1px solid transparent;
 }
 
-.portrait-picker button:hover,
-.portrait-picker button[aria-pressed="true"] {
+.portrait-grid button:hover,
+.portrait-grid button[aria-pressed="true"] {
   border-color: var(--accent-text);
 }
 
-.portrait-picker > div {
+.portrait-grid span {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--accent-text);
+  font-size: 11px;
+}
+
+.portrait-grid {
   padding: 4px 12px 12px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 6px;
-  max-height: 65vh;
+  max-height: min(65vh, 100vh - 160px);
   overflow-y: auto;
 }
 
