@@ -41,7 +41,8 @@ interface Selectable {
   isActive?: (bucket: Bucket) => boolean;
 }
 
-function Histogram({
+function CountList({
+  bars = false,
   title,
   buckets,
   note,
@@ -49,10 +50,12 @@ function Histogram({
   isActive,
 }: {
   title: string;
+  bars?: boolean;
   buckets: Bucket[];
   note?: string;
 } & Selectable) {
   if (buckets.length === 0 && !note) return null;
+  const showBars = bars && buckets.length > 1;
   const max = buckets.reduce((m, b) => Math.max(m, b.count), 1);
   return (
     <Section title={title}>
@@ -62,14 +65,16 @@ function Histogram({
         return (
           <Row
             key={bucket.label}
-            className={`stats-row${isActive?.(bucket) ? " active" : ""}`}
+            className={`stats-row${showBars ? "" : " list"}${isActive?.(bucket) ? " active" : ""}`}
             title={clickable ? `filter: ${bucket.label}` : `${bucket.label}: ${bucket.count}`}
             onClick={clickable ? () => onSelect(bucket) : undefined}
           >
             <span className="stats-label">{bucket.label}</span>
-            <span className="stats-bar">
-              <span style={{ width: `${(100 * bucket.count) / max}%` }} />
-            </span>
+            {showBars && (
+              <span className="stats-bar">
+                <span style={{ width: `${(100 * bucket.count) / max}%` }} />
+              </span>
+            )}
             <span className="stats-count">{bucket.count}</span>
           </Row>
         );
@@ -89,72 +94,48 @@ function ColumnChart({
   title: string;
   histogram: NumericHistogram | null;
   note?: string;
-} & Selectable) {
+} & Required<Selectable>) {
   if (histogram === null && !note) return null;
+  const bins = histogram?.bins ?? [];
+  const max = bins.reduce((m, b) => Math.max(m, b.count), 1);
+  const single = bins.length === 1 ? bins[0] : undefined;
   return (
     <Section title={title}>
-      {histogram &&
-        (() => {
-          const max = histogram.bins.reduce((m, b) => Math.max(m, b.count), 1);
-          return (
-            <>
-              <div className={`stats-histo${onSelect ? " selectable" : ""}`}>
-                {histogram.bins.map((bin, i) => (
-                  <span
-                    key={i}
-                    className={isActive?.(bin) ? "active" : undefined}
-                    title={onSelect ? `filter: ${bin.label}` : `${bin.label}: ${bin.count}`}
-                    onClick={onSelect && bin.from !== undefined ? () => onSelect(bin) : undefined}
-                  >
-                    <span
-                      style={{
-                        height: bin.count > 0 ? `${Math.max(4, (100 * bin.count) / max)}%` : 0,
-                      }}
-                    />
-                  </span>
-                ))}
-              </div>
-              <div className="stats-axis">
-                <span>{histogram.minLabel}</span>
-                <span>{histogram.maxLabel}</span>
-              </div>
-            </>
-          );
-        })()}
-      {note && <p className="stats-note">{note}</p>}
-    </Section>
-  );
-}
-
-function CountList({
-  title,
-  buckets,
-  note,
-  onSelect,
-  isActive,
-}: {
-  title: string;
-  buckets: Bucket[];
-  note?: string;
-} & Selectable) {
-  if (buckets.length === 0 && !note) return null;
-  return (
-    <Section title={title}>
-      {buckets.map((bucket) => {
-        const clickable = onSelect !== undefined && bucket.value !== undefined;
-        const Row = clickable ? "button" : "div";
-        return (
-          <Row
-            key={bucket.label}
-            className={`stats-row list${isActive?.(bucket) ? " active" : ""}`}
-            title={clickable ? `filter: ${bucket.label}` : `${bucket.label}: ${bucket.count}`}
-            onClick={clickable ? () => onSelect(bucket) : undefined}
-          >
-            <span className="stats-label">{bucket.label}</span>
-            <span className="stats-count">{bucket.count}</span>
-          </Row>
-        );
-      })}
+      {histogram && single && (
+        <button
+          className={`stats-row list${isActive(single) ? " active" : ""}`}
+          title={`filter: ${single.label}`}
+          onClick={() => onSelect(single)}
+        >
+          <span className="stats-label">
+            {histogram.minLabel}
+            {histogram.minLabel !== histogram.maxLabel && `–${histogram.maxLabel}`}
+          </span>
+          <span className="stats-count">{single.count}</span>
+        </button>
+      )}
+      {histogram && !single && (
+        <>
+          <div className="stats-histo">
+            {bins.map((bin, i) => (
+              <span
+                key={i}
+                className={isActive(bin) ? "active" : undefined}
+                title={`filter: ${bin.label}`}
+                onClick={() => onSelect(bin)}
+              >
+                <span
+                  style={{ height: bin.count > 0 ? `${Math.max(4, (100 * bin.count) / max)}%` : 0 }}
+                />
+              </span>
+            ))}
+          </div>
+          <div className="stats-axis">
+            <span>{histogram.minLabel}</span>
+            <span>{histogram.maxLabel}</span>
+          </div>
+        </>
+      )}
       {note && <p className="stats-note">{note}</p>}
     </Section>
   );
@@ -243,7 +224,8 @@ export function StatsPanel() {
           )}
         </p>
       </Section>
-      <Histogram
+      <CountList
+        bars
         title="format"
         buckets={files.formats}
         onSelect={(b) => {
@@ -271,7 +253,8 @@ export function StatsPanel() {
         onSelect={selectValue("camera")}
         isActive={selectActive("camera")}
       />
-      <Histogram
+      <CountList
+        bars
         title="aspect ratio"
         buckets={stats.aspects}
         note={orientationNote || undefined}
