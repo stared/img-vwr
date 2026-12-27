@@ -12,8 +12,8 @@
   height: min(640px, 82vh);
   background: var(--bg-overlay);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow);
   overflow: hidden;
 }
 
@@ -23,7 +23,6 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
 }
 
 .shortcuts-head h2 {
@@ -40,7 +39,7 @@
   color: var(--text);
   background: transparent;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--control-radius);
   outline: none;
 }
 
@@ -94,7 +93,6 @@
 
 .shortcuts-foot {
   padding: 8px 16px;
-  border-top: 1px solid var(--border);
   color: var(--text-dim);
   font-size: 11px;
 }

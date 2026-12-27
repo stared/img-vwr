@@ -30,7 +30,7 @@
   color: var(--text-dim);
   background: transparent;
   border: none;
-  border-radius: 3px;
+  border-radius: var(--control-radius);
   font: inherit;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -39,7 +39,7 @@
 }
 
 .slider:hover .slider-value {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
+  background: var(--hover);
 }
 
 .slider-value:focus {
@@ -72,7 +72,7 @@
 .slider-rail {
   left: 0;
   right: 0;
-  background: var(--border);
+  background: color-mix(in srgb, var(--text) 30%, transparent);
 }
 
 /* The fill runs from the neutral value, not the left edge. */
@@ -130,11 +130,11 @@
 
 .sidebar.right .slider-value {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--font-small);
 }
 
 .sidebar.right .slider-value.changed {
-  color: var(--text);
+  color: var(--accent-text);
 }
 
 .slider-tick {
@@ -179,10 +179,10 @@
   height: 22px;
   padding: 0 8px;
   color: var(--text-dim);
-  background: transparent;
-  border: 1px solid var(--border-faint);
-  border-radius: 5px;
-  font-size: 11px;
+  background: var(--bg-raised);
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  font-size: var(--font-small);
   cursor: pointer;
   transition: color 120ms ease, border-color 120ms ease;
 }
@@ -204,7 +204,7 @@
 
 .develop-switch-label {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--font-small);
 }
 
 .develop-toggle.on,
@@ -232,7 +232,6 @@
   flex: 0 1 auto;
   max-height: 50%;
   overflow-y: auto;
-  border-bottom: 1px solid var(--border);
 }
 
 .sidebar-pinned:has(+ .sidebar-scroll:empty) {
@@ -259,7 +258,7 @@
   width: 26px;
   height: 26px;
   color: var(--text-dim);
-  border-radius: 4px;
+  border-radius: var(--control-radius);
 }
 
 .panel-pin:hover,

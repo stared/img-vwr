@@ -1,23 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import type { FileEntry } from "../../ipc";
-import { stripCells, stripLayout, stripRange } from "./Filmstrip";
+import { stripCells, stripRange } from "./Filmstrip";
 
 // Height 160: cells `height - 12` wide, 6 px gap.
 const W = 148;
-const uniform = (n: number) => stripLayout(Array(n).fill(false), W).lefts;
-
-describe("stripLayout", () => {
-  it("adds a stacked cell's margin to every cell after it", () => {
-    const { lefts, total } = stripLayout([false, true, false], W);
-    expect(lefts).toEqual([0, 160, 314]);
-    expect(total).toBe(314 + W);
-  });
-});
 
 describe("stripRange", () => {
+  it("uses the same six-pixel gap after a pair as after a single photo", () => {
+    const cells = stripCells(visible, all, {}, true);
+    expect(stripRange(cells.length, W, { scrollLeft: 154, clientWidth: W }, 0))
+      .toEqual({ first: 1, last: 2 });
+  });
+
   it("covers what is on screen, deep into a long strip", () => {
-    const { first, last } = stripRange(uniform(170), W, { scrollLeft: 117 * 154, clientWidth: 1540 });
+    const { first, last } = stripRange(170, W, { scrollLeft: 117 * 154, clientWidth: 1540 });
     expect(first).toBeLessThanOrEqual(117);
     expect(last).toBeGreaterThanOrEqual(127);
     // Only what is near the viewport is mounted.
@@ -25,16 +22,16 @@ describe("stripRange", () => {
   });
 
   it("starts at the beginning when the strip has not been scrolled", () => {
-    expect(stripRange(uniform(170), W, { scrollLeft: 0, clientWidth: 1540 }).first).toBe(0);
+    expect(stripRange(170, W, { scrollLeft: 0, clientWidth: 1540 }).first).toBe(0);
   });
 
   it("never runs past either end", () => {
-    expect(stripRange(uniform(10), W, { scrollLeft: -20, clientWidth: 100 }).first).toBe(0);
-    expect(stripRange(uniform(10), W, { scrollLeft: 99_000, clientWidth: 1540 }).last).toBe(10);
+    expect(stripRange(10, W, { scrollLeft: -20, clientWidth: 100 }).first).toBe(0);
+    expect(stripRange(10, W, { scrollLeft: 99_000, clientWidth: 1540 }).last).toBe(10);
   });
 
   it("is empty for an empty strip", () => {
-    expect(stripRange([], W, { scrollLeft: 0, clientWidth: 800 })).toEqual({ first: 0, last: 0 });
+    expect(stripRange(0, W, { scrollLeft: 0, clientWidth: 800 })).toEqual({ first: 0, last: 0 });
   });
 });
 

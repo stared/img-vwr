@@ -7,6 +7,7 @@
 }
 
 .thumb-cropped {
+  display: block;
   position: relative;
   overflow: hidden;
   flex: none;
@@ -15,25 +16,11 @@
 }
 
 /* Inline styles carry the crop's size and shift. */
-.thumb-frame .thumb-cropped img,
-.filmstrip-cell .thumb-cropped img {
+:is(.thumb-frame, .filmstrip-cell, .mosaic-cell) .thumb-cropped img {
   position: absolute;
   max-width: none;
   max-height: none;
   object-fit: fill;
-}
-
-.filmstrip-cell.stacked .thumb-cropped.filmstrip-card {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  transform: translate(3px, -3px);
-  box-shadow: 0 0 0 1px var(--bg);
-  border-radius: 4px;
-}
-
-.filmstrip-cell.stacked .thumb-cropped.filmstrip-card.deep {
-  transform: translate(6px, -6px);
 }
 
 .thumb-crop {
@@ -48,7 +35,7 @@
 .thumb-crop svg {
   width: 11px;
   height: 11px;
-  stroke: var(--text);
+  stroke: white;
   stroke-width: 2;
   fill: none;
   filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));

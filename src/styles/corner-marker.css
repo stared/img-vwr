@@ -5,7 +5,7 @@
   top: 12px;
   right: 12px;
   padding: 3px 8px;
-  border-radius: 4px;
+  border-radius: var(--control-radius);
   background: rgba(0, 0, 0, 0.55);
   color: rgba(255, 255, 255, 0.85);
   font-size: 11px;

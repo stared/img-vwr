@@ -1,0 +1,21 @@
+:root[data-theme="silver"] {
+  color-scheme: light;
+  --bg: #f2f2f2;
+  --bg-raised: #e4e4e4;
+  --bg-overlay: #fff;
+  --canvas: #d6d6d6;
+  --photo-mat: var(--bg-raised);
+  --border: #c1c1c1;
+  --border-faint: #d9d9d9;
+  --text: #191919;
+  --text-dim: #454545;
+  --text-faint: #636363;
+  --accent: #145a86;
+  --on-accent: #fff;
+  --accent-muted: #37779b;
+  --accent-text: #104e77;
+  --danger: #ac281a;
+  --selected: #c5c5c5;
+  --control-radius: 2px;
+  --shadow: 0 6px 20px #0002;
+}

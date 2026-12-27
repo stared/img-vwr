@@ -1,6 +1,7 @@
 /* ---- Viewer ---- */
 
 .viewer-canvas {
+  background: var(--canvas);
   flex: 1;
   position: relative;
   overflow: hidden;

@@ -5,6 +5,14 @@ records the reasoning behind the less obvious decisions, so it does not have to
 be reconstructed from commits. The fuller version of each argument lives as a
 doc comment next to the code it explains — pointers below.
 
+## Appearance and selection
+
+Keep photo edges square. The grid and filmstrip show the full composition, including the saved crop. The filename already occupies a fixed line, so its background can signal selection without covering a pixel or moving the image. The current photo has a bold label on the accent color. Other selected photos have neutral labels on gray. Keyboard focus has its own outline.
+
+Mosaic and Timeline have no filename line. A small triangle at bottom left avoids the rating and tag badges at top left and the crop icon at bottom right. The current photo gets the larger marker.
+
+Amber defines the default surface, text, emphasis and shape variables in `src/styles/base.css`. Other themes live in `src/features/themes`. Use `--on-accent` for text on a solid accent fill and `--accent-text` for emphasized text on a neutral surface. Keep histogram backgrounds dark and overlays legible against either extreme of a photograph. The system font and tabular digits keep measurements aligned as values change. Use small radii for controls and larger ones for floating panels.
+
 ## Crop (`src/state/crop.ts`)
 
 Lightroom's model, adopted after comparing it with the draw-a-tilted-rectangle

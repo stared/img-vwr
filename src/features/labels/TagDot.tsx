@@ -52,7 +52,7 @@ export function LabelsBadge({ path, place }: { path: string; place: BadgePlace }
   if (stars === null && tags.length === 0) return null;
   return (
     <span className="thumb-labels">
-      {stars !== null && "★".repeat(stars)}
+      {stars !== null && <span className="thumb-stars" data-stars={stars}>{"★".repeat(stars)}</span>}
       {tags.length > 0 && (
         <span className="thumb-tags" title={tags.join(", ")}>
           {tags.map((t) => (

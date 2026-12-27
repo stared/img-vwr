@@ -30,69 +30,67 @@
   height: 28px;
   display: flex;
   align-items: flex-end;
-  gap: 8px;
   padding-bottom: 4px;
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--font-body);
   user-select: none;
-}
-
-.gallery-scene-header::after {
-  content: "";
-  flex: 1;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 5px;
 }
 
 .thumb-cell {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  border-radius: 10px;
   padding: 4px;
-  /* ⇧-clicking a run of cells must not drag a text selection across captions. */
   user-select: none;
 }
 
-/* One selection language in every view: 1px selected, 2px lead, above the picture. */
-.thumb-cell.selected::before,
-.thumb-cell.lead::before,
-.filmstrip-cell.selected::before,
-.filmstrip-cell.lead::before,
-.mosaic-cell.selected::before,
-.mosaic-cell.lead::before {
+/* Selection belongs to the filename. A second selected frame stays neutral. */
+.thumb-cell figcaption,
+.filmstrip-name {
+  flex: none;
+  width: 100%;
+  padding: 0 3px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
+:is(.thumb-cell, .filmstrip-cell):hover :is(figcaption, .filmstrip-name) {
+  background: var(--border);
+  color: var(--text);
+}
+
+:is(.thumb-cell, .filmstrip-cell).selected :is(figcaption, .filmstrip-name) {
+  background: var(--selected);
+  color: var(--text);
+}
+
+:is(.thumb-cell, .filmstrip-cell).lead :is(figcaption, .filmstrip-name) {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* A corner mark leaves the ratings above and crop badge on the right clear.
+   Size distinguishes the current photo even without colour. */
+:is(.mosaic-cell, .tl-item):is(.selected, .lead)::before {
   content: "";
   position: absolute;
-  inset: 0;
+  bottom: 0;
+  left: 0;
   z-index: 2;
-  border: 1px solid var(--accent);
+  border-top: 14px solid transparent;
+  border-left: 14px solid #fff;
+  filter: drop-shadow(1px -1px 1px #000b);
   pointer-events: none;
 }
 
-.thumb-cell.selected,
-.filmstrip-cell.selected {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
-.mosaic-cell.selected {
-  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--accent) 8%, transparent);
-}
-
-.thumb-cell.lead::before,
-.filmstrip-cell.lead::before,
-.mosaic-cell.lead::before {
-  border-width: 2px;
-}
-
-.thumb-cell.selected::before,
-.thumb-cell.lead::before {
-  border-radius: 10px;
-}
-
-.filmstrip-cell.selected::before,
-.filmstrip-cell.lead::before {
-  border-radius: 4px;
+:is(.mosaic-cell, .tl-item).lead::before {
+  border-width: 22px;
+  border-left-color: var(--accent);
 }
 
 .thumb-frame {
@@ -101,8 +99,7 @@
   justify-content: center;
   overflow: hidden;
   position: relative;
-  background: var(--bg-raised);
-  border-radius: 4px;
+  background: var(--photo-mat);
 }
 
 .thumb-frame img {
@@ -121,21 +118,15 @@
   font-size: 24px;
 }
 
+/* Keep the virtual row height in sync with GalleryGrid. */
 .thumb-cell figcaption {
-  /* Fixed height: GalleryGrid's ROW_HEIGHT depends on it. */
-  height: 16px;
-  line-height: 16px;
-  font-size: 11px;
-  color: var(--text-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
+  height: 20px;
+  line-height: 20px;
+  font-size: var(--font-small);
 }
 
 .info-canvas {
   display: block;
   margin: 4px 8px 6px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.25);
+  background: #111;
 }

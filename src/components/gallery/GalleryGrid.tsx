@@ -6,10 +6,9 @@ import { useAppStore, useVisibleEntries } from "../../state/store";
 import { ThumbCell } from "./ThumbCell";
 
 const CELL_GAP = 8;
-/* Must mirror the .thumb-cell CSS: padding, inner gap, fixed caption height. */
+/* Must mirror the .thumb-cell CSS: padding and fixed caption height. */
 const CELL_PADDING = 4;
-const CELL_INNER_GAP = 4;
-const CAPTION_HEIGHT = 16;
+const CAPTION_HEIGHT = 20;
 const OVERSCAN_ROWS = 3;
 const REQUEST_DEBOUNCE_MS = 50;
 
@@ -97,7 +96,7 @@ export function GalleryGrid({ useGroups }: { useGroups: UseGroups }) {
   const maxColumns = maxColumnsFor(width);
   const columns = Math.min(Math.max(MIN_COLUMNS, preferredColumns), maxColumns);
   const cellSize = cellSizeFor(width, columns);
-  const rowHeight = cellSize + CELL_INNER_GAP + CAPTION_HEIGHT + 2 * CELL_PADDING + CELL_GAP;
+  const rowHeight = cellSize + CAPTION_HEIGHT + 2 * CELL_PADDING + CELL_GAP;
 
   const groups = useGroups(entries);
 

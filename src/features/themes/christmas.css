@@ -1,0 +1,47 @@
+:root[data-theme="christmas"] {
+  --bg: #141414;
+  --canvas: #191919;
+  --photo-mat: var(--bg-raised);
+  --accent: #87c9ab;
+  --accent-muted: #64a48a;
+  --accent-text: #9dcdb5;
+  --gold: #dfbd80;
+}
+
+[data-theme="christmas"] .sidebar:not(:has(.people-panel)),
+[data-theme="christmas"] .statusbar {
+  background-color: #101816;
+  --border: #32433c;
+  --border-faint: #1d2b26;
+  --text-dim: #99a8a2;
+  --text-faint: #94a39c;
+}
+
+[data-theme="christmas"] .welcome-eyebrow,
+[data-theme="christmas"] .activitybar button.active,
+[data-theme="christmas"] .sidebar .open-folder kbd,
+[data-theme="christmas"] .export-choice.on,
+[data-theme="christmas"] .develop-toggle.on {
+  color: var(--gold);
+}
+
+[data-theme="christmas"] .activitybar button.active::before {
+  background: #d2696c;
+}
+
+[data-theme="christmas"] .welcome-eyebrow::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 36px;
+  height: 20px;
+  margin-right: 9px;
+  background: url("./holly.svg") center / contain no-repeat;
+}
+
+@media (min-width: 640px) {
+  [data-theme="christmas"] .status-path {
+    padding-left: 29px;
+    background: url("./holly.svg") left center / 23px auto no-repeat;
+  }
+}

@@ -16,7 +16,7 @@
   height: 22px;
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--control-radius);
   background: var(--bg-overlay);
   color: var(--text);
   font-size: 12px;
@@ -95,7 +95,7 @@
   white-space: nowrap;
   background: var(--bg);
   padding: 1px 3px;
-  border-radius: 3px;
+  border-radius: var(--control-radius);
 }
 
 .timeline-gallery.vertical .tl-tick-label {
@@ -110,10 +110,9 @@
 
 .tl-item {
   position: absolute;
-  border-radius: 6px;
   overflow: hidden;
   background: var(--bg-overlay);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -122,14 +121,6 @@
 
 .tl-item:hover {
   border-color: var(--text-dim);
-}
-
-.tl-item.selected {
-  border-color: var(--accent);
-}
-
-.tl-item.lead {
-  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .tl-item img {

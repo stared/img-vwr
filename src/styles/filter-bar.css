@@ -9,7 +9,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 12px 2px;
-  font-size: 12px;
+  font-size: var(--font-body);
 }
 
 .filterbar-right {
@@ -36,8 +36,9 @@
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
+  border: 1px solid transparent;
+  background: var(--bg-raised);
+  border-radius: var(--control-radius);
   color: var(--text);
 }
 
@@ -183,7 +184,6 @@
   padding: 4px;
   min-width: 170px;
   margin-top: 2px;
-  border-top: 1px solid var(--border);
   padding-top: 8px;
 }
 
@@ -198,12 +198,11 @@
   min-width: 0;
   padding: 3px 6px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-body);
   color: var(--text);
-  color-scheme: dark;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-raised);
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--control-radius);
   outline: none;
 }
 
@@ -212,14 +211,14 @@
 }
 
 .range-unit {
-  font-size: 11px;
+  font-size: var(--font-small);
   color: var(--text-dim);
 }
 
 .filter-menu .range-apply {
   justify-content: center;
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 
 .filter-menu .range-apply:disabled {
@@ -233,7 +232,7 @@
 .menu-empty {
   display: block;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--font-body);
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -267,8 +266,8 @@
   padding: 4px;
   background: var(--bg-overlay);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow);
 }
 
 .filter-menu.context-menu {
@@ -297,22 +296,22 @@
   align-items: center;
   width: 100%;
   padding: 4px 8px;
-  border-radius: 5px;
-  font-size: 12px;
+  border-radius: var(--control-radius);
+  font-size: var(--font-body);
   text-align: left;
   white-space: nowrap;
 }
 
 .filter-menu button:hover {
-  background: var(--accent);
-  color: white;
+  background: var(--hover);
+  color: var(--text);
 }
 
 .menu-hint {
   margin-left: auto;
   padding: 0 8px;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--font-small);
 }
 
 .menu-check {
@@ -324,15 +323,15 @@
   margin-right: 6px;
   padding: 0 4px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--control-radius);
   font-size: 10px;
   line-height: 15px;
   color: var(--text-dim);
 }
 
 .filter-menu button:hover .menu-key {
-  color: rgba(255, 255, 255, 0.85);
-  border-color: rgba(255, 255, 255, 0.35);
+  color: var(--text);
+  border-color: var(--text-faint);
 }
 
 /* Offered but dim: the folder has none of it; a filter outlives the folder. */
@@ -358,7 +357,6 @@
 .menu-knobs {
   margin-top: 4px;
   padding-top: 4px;
-  border-top: 1px solid var(--border);
 }
 
 .menu-knobs .slider {
@@ -367,7 +365,7 @@
   gap: 6px;
   padding: 4px 8px;
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--font-body);
 }
 
 .menu-knobs .slider-label {
@@ -384,7 +382,7 @@
 }
 
 .filter-menu button:hover .menu-check {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--accent);
 }
 
 /* A clause chip reads "key op value"; only the operator is a live segment. */

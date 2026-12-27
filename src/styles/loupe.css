@@ -6,11 +6,11 @@
   aspect-ratio: 1 / 1;
   overflow: hidden;
   background: var(--bg);
-  border-bottom: 1px solid var(--border);
 }
 
 .develop-loupe.aiming {
-  border-bottom-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 /* The patch is larger than the window, offset so the aimed point centres. */
@@ -23,7 +23,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-raised);
 }
 
 .develop-loupe-note {

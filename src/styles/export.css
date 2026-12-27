@@ -22,8 +22,8 @@
   padding: 16px 8px 14px;
   background: var(--bg-overlay);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow);
 }
 
 .export-sheet h3 {
@@ -73,19 +73,19 @@
 .export-row .slider-value {
   flex: 0 0 132px;
   text-align: right;
-  font-size: 11px;
+  font-size: var(--font-small);
 }
 
 .export-summary {
   margin: 12px 8px 4px;
-  font-size: 12px;
+  font-size: var(--font-body);
   color: var(--text);
 }
 
 .export-note,
 .export-failed {
   margin: 0 8px 4px;
-  font-size: 11px;
+  font-size: var(--font-small);
   color: var(--text-dim);
 }
 
@@ -113,9 +113,9 @@
   color: var(--text);
   background: transparent;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--control-radius);
   padding: 4px 8px;
-  font-size: 11px;
+  font-size: var(--font-small);
   cursor: pointer;
 }
 
@@ -124,12 +124,12 @@
 }
 
 .export-go {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
   border: 1px solid var(--accent);
-  border-radius: 4px;
+  border-radius: var(--control-radius);
   padding: 4px 14px;
-  font-size: 11px;
+  font-size: var(--font-small);
   cursor: pointer;
 }
 

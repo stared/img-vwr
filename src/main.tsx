@@ -9,7 +9,7 @@ import { DarkroomKnobs, GridKnobs } from "./components/gallery/viewKnobs";
 import { registerBuiltinCommands, registerSortCommands } from "./commands/builtin";
 import { registerCopyCommands } from "./commands/copy";
 import { registerDevelopCommands } from "./commands/develop";
-import { registerChristmasTheme } from "./features/christmas";
+import { registerThemes } from "./features/themes";
 import { registerMap } from "./features/map";
 import { registerMosaic } from "./features/mosaic";
 import { registerScenes } from "./features/scenes";
@@ -68,7 +68,7 @@ registerView({
 });
 
 registerBuiltinCommands();
-registerChristmasTheme();
+registerThemes();
 registerBuiltinSorts();
 registerBuiltinFilterFields();
 registerBuiltinFacts();

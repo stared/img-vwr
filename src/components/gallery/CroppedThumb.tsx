@@ -12,13 +12,11 @@ export function CroppedThumb({
   alt,
   crop,
   frame,
-  className,
 }: {
   src: string;
   alt: string;
   crop: Crop;
   frame: number;
-  className?: string;
 }) {
   const box = {
     "--crop-ar": String(croppedBoxRatio(crop, frame)),
@@ -37,7 +35,7 @@ export function CroppedThumb({
     }%`;
   }
   return (
-    <span className={className ? `thumb-cropped ${className}` : "thumb-cropped"} style={box}>
+    <span className="thumb-cropped" style={box}>
       <img src={src} alt={alt} loading="lazy" draggable={false} style={img} />
     </span>
   );

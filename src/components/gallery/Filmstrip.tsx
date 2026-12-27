@@ -12,42 +12,18 @@ const REQUEST_DEBOUNCE_MS = 50;
 const OVERSCAN = 6;
 
 const GAP = 6;
-/** Matches `.filmstrip-cell.stacked`'s margin: the deck's prints need the room. */
-const STACK_MARGIN = 6;
-
-/** Left edge of every cell, plus the strip's full width; stacked cells carry extra margin, so the pitch is not uniform. */
-export function stripLayout(stacked: boolean[], cellWidth: number): { lefts: number[]; total: number } {
-  const lefts: number[] = [];
-  let x = 0;
-  for (const s of stacked) {
-    if (s) x += STACK_MARGIN;
-    lefts.push(x);
-    x += cellWidth + GAP;
-  }
-  return { lefts, total: Math.max(0, x - GAP) };
-}
 
 /** Cells overlapping the viewport, widened by `overscan` on each side. */
 export function stripRange(
-  lefts: number[],
+  count: number,
   cellWidth: number,
   view: { scrollLeft: number; clientWidth: number },
   overscan = OVERSCAN,
 ): { first: number; last: number } {
-  // First cell whose right edge is past `x`.
-  const firstPast = (x: number) => {
-    let lo = 0;
-    let hi = lefts.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if ((lefts[mid] ?? 0) + cellWidth <= x) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
-  };
+  const pitch = cellWidth + GAP;
   return {
-    first: Math.max(0, firstPast(view.scrollLeft) - overscan),
-    last: Math.min(lefts.length, firstPast(view.scrollLeft + view.clientWidth) + 1 + overscan),
+    first: Math.max(0, Math.min(count, Math.floor(view.scrollLeft / pitch) - overscan)),
+    last: Math.min(count, Math.ceil((view.scrollLeft + view.clientWidth) / pitch) + overscan),
   };
 }
 
@@ -102,21 +78,9 @@ export function Filmstrip({ height }: { height: number }) {
     () => stripCells(entries, allEntries, expandedStacks, stacking),
     [entries, allEntries, expandedStacks, stacking],
   );
-  const placed = useMemo(
-    () =>
-      cells.map((cell) => {
-        const spread = stacking && expandedStacks[cell.key] !== undefined;
-        const siblings =
-          stacking && cell.index !== null ? siblingsOf(allEntries, cell.entry) : [];
-        return { ...cell, spread, siblings, stacked: siblings.length > 0 && !spread };
-      }),
-    [cells, allEntries, stacking, expandedStacks],
-  );
   const cellWidth = height - 12;
-  const { lefts, total } = useMemo(
-    () => stripLayout(placed.map((c) => c.stacked), cellWidth),
-    [placed, cellWidth],
-  );
+  const pitch = cellWidth + GAP;
+  const total = Math.max(0, cells.length * pitch - GAP);
 
   const [view, setView] = useState({ scrollLeft: 0, clientWidth: 0 });
   useLayoutEffect(() => {
@@ -139,14 +103,14 @@ export function Filmstrip({ height }: { height: number }) {
       strip.removeEventListener("scroll", measure);
     };
   }, []);
-  const { first, last } = stripRange(lefts, cellWidth, view);
+  const { first, last } = stripRange(cells.length, cellWidth, view);
 
   // By position, not the DOM: the lead may not be mounted yet.
   useEffect(() => {
     const strip = stripRef.current;
-    const at = placed.findIndex((c) => c.index !== null && c.index === selectedIndex);
+    const at = cells.findIndex((c) => c.index !== null && c.index === selectedIndex);
     if (!strip || at < 0) return;
-    const left = lefts[at] ?? 0;
+    const left = at * pitch;
     if (left < strip.scrollLeft || left + cellWidth > strip.scrollLeft + strip.clientWidth) {
       strip.scrollTo({ left: left - (strip.clientWidth - cellWidth) / 2, behavior: "smooth" });
     }
@@ -155,14 +119,14 @@ export function Filmstrip({ height }: { height: number }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       const { thumbs: have, thumbErrors } = useAppStore.getState();
-      const wanted = placed
+      const wanted = cells
         .slice(first, last)
         .map((c) => c.entry.path)
         .filter((path) => !(path in have) && !(path in thumbErrors));
       if (wanted.length > 0) void api.requestThumbnails(wanted, epoch);
     }, REQUEST_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [placed, first, last, epoch]);
+  }, [cells, first, last, epoch]);
 
   return (
     <div
@@ -174,7 +138,9 @@ export function Filmstrip({ height }: { height: number }) {
       }}
     >
       <div className="filmstrip-track" style={{ width: total }}>
-      {placed.slice(first, last).map(({ entry, index, key, spread, siblings }, i) => {
+      {cells.slice(first, last).map(({ entry, index, key }, i) => {
+        const spread = stacking && expandedStacks[key] !== undefined;
+        const siblings = stacking && index !== null ? siblingsOf(allEntries, entry) : [];
         const thumb = thumbs[entry.path];
         const member = index === null;
         // A collapsed pair is one photograph: a crop stored on either file crops the cell.
@@ -196,13 +162,12 @@ export function Filmstrip({ height }: { height: number }) {
               "filmstrip-cell",
               selection.includes(entry.path) ? "selected" : "",
               index !== null && index === selectedIndex ? "lead" : "",
-              siblings.length > 0 && !spread ? "stacked" : "",
               spread ? "unstacked" : "",
               member ? "member" : "",
             ]
               .filter(Boolean)
               .join(" ")}
-            style={{ left: lefts[first + i], width: cellWidth, height: cellWidth }}
+            style={{ left: (first + i) * pitch, width: cellWidth, height: cellWidth }}
             title={
               member
                 ? `${entry.name} — in this stack; click to show it in front`
@@ -232,24 +197,9 @@ export function Filmstrip({ height }: { height: number }) {
               useAppStore.getState().setImageMenu({ x: e.clientX, y: e.clientY });
             }}
           >
-            <PhotoBadges path={entry.path} place="cell" />
             <span className="filmstrip-photo">
+              <PhotoBadges path={entry.path} place="cell" />
               {cropped !== null && <CropBadge />}
-              {thumb !== undefined && siblings.length > 0 && !spread && (
-                <>
-                  {siblings.length >= 2 &&
-                    (cropped !== null ? (
-                      <CroppedThumb className="filmstrip-card deep" src={fileUrl(thumb)} alt="" crop={cropped.crop} frame={cropped.frame} />
-                    ) : (
-                      <img className="filmstrip-card deep" src={fileUrl(thumb)} alt="" draggable={false} />
-                    ))}
-                  {cropped !== null ? (
-                    <CroppedThumb className="filmstrip-card" src={fileUrl(thumb)} alt="" crop={cropped.crop} frame={cropped.frame} />
-                  ) : (
-                    <img className="filmstrip-card" src={fileUrl(thumb)} alt="" draggable={false} />
-                  )}
-                </>
-              )}
               {thumb === undefined ? (
                 <span className="filmstrip-placeholder" />
               ) : cropped !== null ? (

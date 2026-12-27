@@ -6,8 +6,10 @@
   align-items: center;
   gap: 16px;
   padding: 5px 12px;
-  font-size: 12px;
+  line-height: 16px;
+  font-size: var(--font-body);
   color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Metadata and ratings change with every photo. Keep the toggle at a fixed point. */

@@ -30,6 +30,12 @@ These builds lack a verified publisher signature and Apple notarization. Your sy
 
 To skip photos you’ve already reviewed, tag them `reviewed`. Then choose **+ → tag → Without** and select `reviewed`. You can also press **F** to search by filename.
 
+The highlighted filename marks the current photo. Gray backgrounds behind filenames mark the other photos in a selection. In Mosaic and Timeline, look for a colored corner on the current photo and white corners on the others.
+
+## Appearance
+
+Press **⌘K** on Mac or **Ctrl+K** on Windows and Linux, then type **theme**. Choose **Amber** for a dark workspace or **Silver** for a light one. The app remembers your choice. Christmas appears automatically in December until you choose a theme. **Toggle Christmas Theme** turns it on or off.
+
 ## Edit and export
 
 In Darkroom, adjust exposure, white balance and color in the right panel. Press the backslash key (`\`) to compare with the photo as it looked when you opened it. When cropping, **Enter** keeps the crop and **Esc** cancels it.

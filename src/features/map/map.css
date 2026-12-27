@@ -17,11 +17,14 @@
   filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.4);
 }
 
+[data-theme="silver"] .map-canvas img.leaflet-tile {
+  filter: saturate(0.35);
+}
+
 .map-marker img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 5px;
   border: 2px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
   cursor: pointer;
@@ -59,5 +62,5 @@
   color: var(--text-dim);
   background: var(--bg-overlay);
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--control-radius);
 }
