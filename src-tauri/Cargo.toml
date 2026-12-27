@@ -19,6 +19,10 @@ overflow-checks = false
 [profile.dev.package.imgvwr-embed]
 opt-level = 2
 
+# Thumbnail resizing instantiates image's pixel loops in this crate.
+[profile.dev.package.imgvwr-core]
+opt-level = 3
+
 [package]
 name = "imgvwr"
 default-run = "imgvwr"
