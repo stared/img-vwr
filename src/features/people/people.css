@@ -20,7 +20,7 @@
   gap: 4px;
   padding: 4px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--panel-radius);
   background: transparent;
   color: var(--text-dim);
   font-size: 11px;
@@ -182,7 +182,7 @@
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--panel-radius);
 }
 
 .portrait-picker::backdrop {
@@ -211,7 +211,7 @@
   width: 26px;
   height: 26px;
   color: var(--text-dim);
-  border-radius: 5px;
+  border-radius: var(--control-radius);
 }
 
 .portrait-action:hover,
@@ -226,7 +226,7 @@
   bottom: calc(100% + 6px);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--panel-radius);
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);
   column-gap: 12px;
@@ -247,7 +247,7 @@
 .portrait-grid button {
   position: relative;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: var(--control-radius);
   border: 1px solid transparent;
 }
 
@@ -261,7 +261,7 @@
   bottom: 4px;
   right: 4px;
   padding: 2px 5px;
-  border-radius: 4px;
+  border-radius: var(--control-radius);
   background: var(--bg);
   color: var(--accent-text);
   font-size: 11px;
@@ -282,4 +282,77 @@
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 50%;
+}
+
+/* Two lines even between shots with very different numbers of people. */
+.photo-people {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0 12px;
+  height: 48px;
+  overflow-y: auto;
+  margin: 0 12px 6px;
+  font-size: 12px;
+  line-height: 24px;
+  color: var(--text-faint);
+}
+
+.photo-people button {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  height: 24px;
+  color: var(--text-dim);
+}
+
+.photo-people button span:first-child {
+  width: 12px;
+  color: var(--text-faint);
+}
+
+.photo-people button span:nth-child(2) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.photo-people button[aria-pressed="true"],
+.photo-people button[aria-pressed="true"] span:first-child {
+  color: var(--accent);
+}
+
+.photo-people button:hover,
+.photo-people button:hover span:first-child {
+  color: var(--text);
+}
+
+.photo-person-preview {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  width: 148px;
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow);
+  text-align: center;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.photo-person-preview img {
+  display: block;
+  width: min(96px, 24vh);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  margin: 0 auto 6px;
+}
+
+.photo-person-preview small {
+  display: block;
+  color: var(--text-dim);
 }

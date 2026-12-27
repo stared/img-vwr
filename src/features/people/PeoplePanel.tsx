@@ -8,10 +8,7 @@ import { api, fileUrl, type PersonCluster } from "../../ipc";
 import { selectValues } from "../../state/query";
 import { useAppStore } from "../../state/store";
 import { decodePick, encodePick, withPersonRenamed, withPersonToggled } from "./pick";
-import { localJpegPaths, PERSON_MERGE, refreshPeople, usePeopleStore } from "./store";
-
-/** While the scan runs, people re-cluster this often from the photos scanned so far. */
-const PARTIAL_REFRESH_MS = 5000;
+import { localPhotoPaths, PERSON_MERGE, refreshPeople, usePeopleStore } from "./store";
 
 function PersonShape({ x, hollow, faded }: { x: number; hollow: boolean; faded: boolean }) {
   return (
@@ -108,29 +105,13 @@ export function PeoplePanel() {
   const indexedFor = useRef<string | null>(null);
   useEffect(() => {
     if (scope?.kind !== "folder" || status !== "loaded") return;
-    const paths = localJpegPaths();
+    const paths = localPhotoPaths();
     if (paths.length === 0) return;
     const key = `${epoch}:${paths.length}`;
     if (indexedFor.current === key) return;
     indexedFor.current = key;
     void api.facesIndex(paths, epoch);
   }, [scope, status, epoch, entryCount]);
-
-  const clusteredFor = useRef<string | null>(null);
-  const partialAt = useRef(0);
-  useEffect(() => {
-    if (progress === null) return;
-    if (progress.done < progress.total) {
-      if (performance.now() - partialAt.current < PARTIAL_REFRESH_MS) return;
-      partialAt.current = performance.now();
-      void refreshPeople();
-      return;
-    }
-    const key = `${epoch}:${progress.total}`;
-    if (clusteredFor.current === key) return;
-    clusteredFor.current = key;
-    void refreshPeople();
-  }, [progress, epoch]);
 
   if (scope?.kind !== "folder") {
     return <p className="panel-hint">People live in local folders.</p>;

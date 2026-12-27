@@ -53,7 +53,7 @@ export const usePeopleStore = create<PeopleState>()((set) => ({
       }
     }
     const byPath = Object.fromEntries(Object.entries(sets).map(([path, s]) => [path, [...s]]));
-    // Raws are never scanned (see localJpegPaths); one has its sibling JPEG's people.
+    // Raws are never scanned (see localPhotoPaths); one has its sibling JPEG's people.
     const byStack = new Map(Object.entries(byPath).map(([path, ids]) => [stackKeyOfPath(path), ids]));
     for (const entry of useAppStore.getState().entries) {
       const ids = isRawEntry(entry) ? byStack.get(stackKeyOf(entry)) : undefined;
@@ -78,7 +78,7 @@ export function followScope(): void {
 /** path → ids of the people in it; empty, never unknown. */
 export const PEOPLE = storeChannel<PeopleState, string[]>(usePeopleStore, (s) => s.byPath, []);
 
-export function localJpegPaths(): string[] {
+export function localPhotoPaths(): string[] {
   const s = useAppStore.getState();
   if (s.scope?.kind !== "folder") return [];
   // Raws are skipped: sibling JPGs carry the same faces, and the negatives often fail to decode.
@@ -106,7 +106,7 @@ export async function refreshPeople(): Promise<void> {
 }
 
 async function clusterPeople(): Promise<void> {
-  const paths = localJpegPaths();
+  const paths = localPhotoPaths();
   if (paths.length === 0) return;
   const epoch = useAppStore.getState().epoch;
   try {

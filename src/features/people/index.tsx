@@ -17,7 +17,8 @@ import {
   type PersonPick,
   type Role,
 } from "./pick";
-import { followScope, PEOPLE, usePeopleStore } from "./store";
+import { PhotoPeople } from "./PhotoPeople";
+import { followScope, PEOPLE, refreshPeople, usePeopleStore } from "./store";
 
 const ROLE_ICONS: [Role, () => React.JSX.Element][] = [
   ["solo", SoloIcon],
@@ -111,10 +112,31 @@ export function registerPeople(): void {
     when: always,
   });
 
+  registerPanel({
+    id: "photo-people",
+    title: "People",
+    component: PhotoPeople,
+    icon: null,
+    side: "right",
+    order: 55,
+    fill: false,
+    when: () => {
+      const s = useAppStore.getState();
+      return s.selectedIndex !== null && s.scope?.kind === "folder";
+    },
+  });
+
+  // Finish clustering even if the user switches away from the left People panel.
+  let partialAt = 0;
   // Progress belongs to the folder it was started for; a new scope starts the feature over.
   void events.facesProgress.listen(({ payload }) => {
     if (payload.epoch === useAppStore.getState().epoch) {
-      usePeopleStore.getState().setProgress({ done: payload.done, total: payload.total });
+      const { done, total } = payload;
+      usePeopleStore.getState().setProgress({ done, total });
+      if (done >= total || performance.now() - partialAt >= 5000) {
+        partialAt = performance.now();
+        void refreshPeople();
+      }
     }
   });
   followScope();
