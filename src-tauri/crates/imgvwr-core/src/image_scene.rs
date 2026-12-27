@@ -5,7 +5,7 @@ use crate::scene::{
     srgb_to_linear, white_balance_gains, LinearImage, Rendering, RenderRequest, SceneError,
     SceneFormat, SceneImage, WhiteBalance,
 };
-use crate::thumbs::{apply_orientation, exif_orientation, thumb_dimensions};
+use crate::thumbs::thumb_dimensions;
 
 pub struct ImageCrateFormat {
     codecs: CodecRegistry,
@@ -157,14 +157,11 @@ impl SceneFormat for ImageCrateFormat {
             .and_then(|e| e.to_str())
             .unwrap_or_default()
             .to_ascii_lowercase();
-        let decoded = self
+        let img = self
             .codecs
-            .decode(&ext, &bytes)
+            .upright(&ext, &bytes, 0)
             .map_err(|e| SceneError::Open(e.to_string()))?;
 
-        let img = image::RgbaImage::from_raw(decoded.width, decoded.height, decoded.rgba)
-            .ok_or_else(|| SceneError::Open("pixel buffer size mismatch".into()))?;
-        let img = apply_orientation(img, exif_orientation(&bytes));
 
         Ok(Box::new(ImageCrateScene {
             width: img.width(),

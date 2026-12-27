@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 
 import { fileUrl, type PersonCluster } from "../../ipc";
 import { selectClause } from "../../state/query";
+import { isMovie } from "../../state/media";
 import { isRawEntry } from "../../state/stacks";
 import { showsSidebar, useAppStore, useSelectedEntry } from "../../state/store";
 import { personLabel } from "./PeoplePanel";
@@ -37,7 +38,7 @@ function Names({ path }: { path: string }) {
     };
   }, [preview]);
 
-  if (!people && entries.every(isRawEntry)) return "No supported photos to scan";
+  if (!people && entries.every((e) => isRawEntry(e) || isMovie(e.path))) return "No supported photos to scan";
   if (!people && !leftOpen && !scanning) {
     return <button onClick={() => useAppStore.getState().setActivePanel("people")}>Open People to find faces</button>;
   }

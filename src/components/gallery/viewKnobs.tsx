@@ -1,5 +1,6 @@
+import { isMovie } from "../../state/media";
 import { CAPTION_CYCLE, CAPTION_LABELS, CAPTION_NOTES, OVERLAY_CYCLE, OVERLAY_LABELS, OVERLAY_NOTES, useDevelopStore } from "../../state/develop";
-import { useAppStore } from "../../state/store";
+import { useAppStore, useSelectedEntry } from "../../state/store";
 import { parseNumber, Slider } from "../shell/Slider";
 import { maxColumnsFor } from "./GalleryGrid";
 
@@ -31,12 +32,14 @@ export function GridKnobs() {
 }
 
 export function DarkroomKnobs() {
+  const entry = useSelectedEntry();
   const caption = useDevelopStore((s) => s.caption);
   const setCaption = useDevelopStore((s) => s.setCaption);
   const overlay = useDevelopStore((s) => s.session?.overlay ?? "none");
   const setOverlay = useDevelopStore((s) => s.setOverlay);
   const gridlines = useDevelopStore((s) => s.gridlines);
   const toggleGridlines = useDevelopStore((s) => s.toggleGridlines);
+  if (entry && isMovie(entry.path)) return null;
   return (
         <div className="menu-knobs">
           <span className="menu-section">caption</span>

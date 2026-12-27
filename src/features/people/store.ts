@@ -1,3 +1,4 @@
+import { isMovie } from "../../state/media";
 import { create } from "zustand";
 
 import { api, type PersonCluster } from "../../ipc";
@@ -82,7 +83,7 @@ export function localPhotoPaths(): string[] {
   const s = useAppStore.getState();
   if (s.scope?.kind !== "folder") return [];
   // Raws are skipped: sibling JPGs carry the same faces, and the negatives often fail to decode.
-  return s.entries.filter((e) => !isRawEntry(e)).map((e) => e.path);
+  return s.entries.filter((e) => !isRawEntry(e) && !isMovie(e.path)).map((e) => e.path);
 }
 
 let refreshing = false;

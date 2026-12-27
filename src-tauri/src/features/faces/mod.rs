@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use imgvwr_core::thumbs::apply_orientation;
 use rayon::prelude::*;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -400,12 +399,11 @@ impl FaceService {
     /// One oriented bitmap serves both the detector and the crops, so their coordinates always agree.
     fn detect_and_crop(&self, path: &str, key: &str) -> Result<Vec<Face>, String> {
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-        let decoded = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
-        let orientation = imgvwr_core::read_meta(Path::new(path))
-            .ok()
-            .and_then(|m| m.exif.map(|e| e.orientation))
-            .unwrap_or(1);
-        let oriented = image::DynamicImage::ImageRgba8(apply_orientation(decoded.into_rgba8(), orientation));
+        let ext = Path::new(path).extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        let pixels = imgvwr_core::CodecRegistry::builtin()
+            .upright(&ext, &bytes, 0)
+            .map_err(|e| e.to_string())?;
+        let oriented = image::DynamicImage::ImageRgba8(pixels);
         let scaled = oriented.resize(DETECT_EDGE, DETECT_EDGE, image::imageops::FilterType::Triangle);
 
         let detections = platform::detect_faces(&scaled)?;

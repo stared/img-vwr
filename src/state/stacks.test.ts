@@ -114,6 +114,12 @@ describe("leadOf", () => {
   });
 });
 
+it("keeps a movie separate from the matching phone still", () => {
+  const still = file("/p/IMG_0001.HEIC");
+  const clip = file("/p/IMG_0001.MOV");
+  expect(siblingsOf([still, clip], still)).toEqual([]);
+});
+
 describe("isRawEntry", () => {
   it("knows a negative from a finished picture", () => {
     expect(isRawEntry(file("/p/a.NEF"))).toBe(true);

@@ -24,6 +24,12 @@ impl std::fmt::Display for ThumbError {
 
 impl std::error::Error for ThumbError {}
 
+impl From<CodecError> for ThumbError {
+    fn from(error: CodecError) -> Self {
+        Self::Codec(error)
+    }
+}
+
 /// Target size with aspect ratio preserved; never upscales.
 pub fn thumb_dimensions(width: u32, height: u32, max_edge: u32) -> (u32, u32) {
     let longest = width.max(height);
@@ -70,16 +76,17 @@ pub fn make_thumbnail(
     registry: &CodecRegistry,
     max_edge: u32,
 ) -> Result<Vec<u8>, ThumbError> {
-    let decoded = registry.decode(ext, bytes).map_err(ThumbError::Codec)?;
-    let img = RgbaImage::from_raw(decoded.width, decoded.height, decoded.rgba)
-        .ok_or_else(|| ThumbError::Codec(CodecError::Decode("pixel buffer size mismatch".into())))?;
-
-    let img = apply_orientation(img, exif_orientation(bytes));
+    let img = registry.upright(ext, bytes, max_edge)?;
     let (w, h) = thumb_dimensions(img.width(), img.height(), max_edge);
+    if img.dimensions() == (w, h) {
+        return encode_webp(img.as_raw(), w, h);
+    }
     let small = image::imageops::thumbnail(&img, w, h);
+    encode_webp(small.as_raw(), w, h)
+}
 
-    let encoded =
-        webp::Encoder::from_rgba(small.as_raw(), w, h).encode_simple(false, THUMB_WEBP_QUALITY);
+pub(crate) fn encode_webp(rgba: &[u8], w: u32, h: u32) -> Result<Vec<u8>, ThumbError> {
+    let encoded = webp::Encoder::from_rgba(rgba, w, h).encode_simple(false, THUMB_WEBP_QUALITY);
     match encoded {
         Ok(mem) => Ok(mem.to_vec()),
         Err(e) => Err(ThumbError::Encode(format!("{e:?}"))),

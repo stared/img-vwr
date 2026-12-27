@@ -12,6 +12,17 @@ use tauri_specta::Event as _;
 use crate::events::{ThumbnailFailed, ThumbnailReady};
 use crate::services::develop::thumbnail_via_develop;
 
+/// Path-based media can seek directly to a poster without loading an entire movie.
+pub(super) fn movie_poster(path: &Path) -> Option<Result<Vec<u8>, String>> {
+    #[cfg(target_os = "macos")]
+    if path.extension()?.eq_ignore_ascii_case("mov") {
+        return Some(imgvwr_core::apple_media::movie_poster(path, THUMB_MAX_EDGE)
+            .map_err(|e| e.to_string()));
+    }
+    let _ = path;
+    None
+}
+
 pub struct ThumbnailService {
     epoch: AtomicU64,
     pool: rayon::ThreadPool,
@@ -110,6 +121,9 @@ impl ThumbnailService {
 
     /// None = no Rust pipeline at all (AVIF): the caller serves the original for the webview to decode.
     fn thumbnail_bytes(&self, path: &str) -> Result<Option<Vec<u8>>, String> {
+        if let Some(poster) = movie_poster(Path::new(path)) {
+            return poster.map(Some);
+        }
         let ext = Path::new(path)
             .extension()
             .and_then(|e| e.to_str())
@@ -170,7 +184,7 @@ impl ThumbnailService {
 }
 
 /// Write via temp file + rename so a concurrent reader never sees a half-written thumb.
-fn write_atomically(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(super) fn write_atomically(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
     // macOS may purge ~/Library/Caches while the app runs — recreate rather than fail every write.
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)?;

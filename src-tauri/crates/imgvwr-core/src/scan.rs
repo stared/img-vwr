@@ -3,7 +3,20 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 /// AVIF has no Rust decoder here, but WKWebView renders it natively.
-pub const DISPLAY_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "avif"];
+pub const DISPLAY_EXTENSIONS: &[&str] = &[
+    #[cfg(target_os = "macos")]
+    "heic",
+    #[cfg(target_os = "macos")]
+    "heif",
+    #[cfg(target_os = "macos")]
+    "mov",
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "gif",
+    "avif",
+];
 
 /// Lives here, not in the RAW plugin: scanning must recognise these before any plugin is consulted.
 pub const RAW_EXTENSIONS: &[&str] = &[
@@ -237,6 +250,9 @@ mod tests {
 
     #[test]
     fn filters_by_extension_case_insensitively() {
+        for name in ["phone.HEIC", "phone.heif", "clip.MOV"] {
+            assert_eq!(is_image_candidate(name), cfg!(target_os = "macos"));
+        }
         assert!(is_image_candidate("photo.png"));
         assert!(is_image_candidate("photo.JPG"));
         assert!(is_image_candidate("photo.Avif"));

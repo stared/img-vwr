@@ -1,3 +1,4 @@
+import { isMovie } from "./media";
 import type { ExifSource, ExportFormat, ExportJob, ExportSize, FileEntry } from "../ipc";
 import { groupStacks, isRawEntry, stackKeyOf } from "./stacks";
 
@@ -84,7 +85,7 @@ export function candidatesOf(
   collapsed = true,
 ): Candidate[] {
   const stacks = groupStacks(all);
-  return chosen.map((selected) => {
+  return chosen.filter((e) => !isMovie(e.path)).map((selected) => {
     const stack = stacks.get(stackKeyOf(selected)) ?? [selected];
     // Settings live on individual paths. A collapsed pair can stand for its edited sibling.
     const sibling = collapsed && !edited.has(selected.path) && (isJpeg(selected) || isRawEntry(selected))

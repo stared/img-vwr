@@ -1,3 +1,5 @@
+import { viewerFor } from "../../registry/viewers";
+import { isMovie } from "../../state/media";
 import { isMac } from "../../platform";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -68,6 +70,14 @@ function QuickPreview({ path, name }: { path: string; name: string }) {
 }
 
 export function ImageCanvas() {
+  const entry = useSelectedEntry();
+  const Viewer = entry && viewerFor(entry.formatHint);
+  return entry && Viewer
+    ? <Viewer key={entry.path} path={entry.path} />
+    : <PhotoCanvas />;
+}
+
+function PhotoCanvas() {
   const entries = useVisibleEntries();
   const index = useAppStore((s) => s.selectedIndex);
   const view = useAppStore((s) => s.viewerView);
@@ -140,7 +150,10 @@ export function ImageCanvas() {
     const d = step.current;
     // Leave room for the current full-size raster in the native cache.
     const offsets = isRawEntry(entry) ? [d, -d, 2 * d, 3 * d, 4 * d, -2 * d] : [d, -d, 2 * d];
-    const near = offsets.map((k) => entries[index + k]).filter((e) => e !== undefined);
+    const near = offsets
+      .map((k) => entries[index + k])
+      .filter((e) => e !== undefined)
+      .filter((e) => !isMovie(e.path));
     for (const neighbour of near.slice(0, 2)) {
       if (!isRawEntry(neighbour)) new Image().src = fileUrl(neighbour.path);
     }

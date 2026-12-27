@@ -1,6 +1,7 @@
+import { isMovie } from "../../state/media";
 import { formatChord } from "../../registry/keybindings";
 import { parseNumber, Slider } from "../shell/Slider";
-import { useAppStore } from "../../state/store";
+import { useAppStore, useSelectedEntry } from "../../state/store";
 import { fitToWindow, zoomLabel } from "./viewport";
 
 // The track runs in log2 of the scale: halving and doubling are the same distance everywhere on it.
@@ -12,7 +13,8 @@ export function ZoomBar() {
   const zoom = useAppStore((s) => s.viewerZoom);
   const zoomFit = useAppStore((s) => s.viewerZoomFit);
 
-  if (!view || !img || img.width === 0 || win.width === 0) return null;
+  const entry = useSelectedEntry();
+  if ((entry && isMovie(entry.path)) || !view || !img || img.width === 0 || win.width === 0) return null;
 
   const fit = fitToWindow(img, win).scale;
   const fill = Math.max(win.width / img.width, win.height / img.height);

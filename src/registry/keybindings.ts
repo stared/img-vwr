@@ -150,6 +150,7 @@ const NUDGE_KEYS = new Set([
 export function focusOwnsKey(target: EventTarget | null, key: string): boolean {
   const el = target as (HTMLElement & { type?: string }) | null;
   if (!el) return false;
+  if (el.tagName === "VIDEO" && (key === " " || key === "Enter")) return true;
   if (el.isContentEditable) return true;
   if (el.tagName === "BUTTON" && key === "Enter") return true;
   if (el.tagName === "SELECT" || el.tagName === "TEXTAREA") return true;

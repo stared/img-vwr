@@ -62,21 +62,35 @@ pub fn read_meta(path: &Path) -> std::io::Result<ImageMeta> {
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
 
-    let dims = image::ImageReader::open(path)
-        .ok()
-        .and_then(|r| r.with_guessed_format().ok())
-        .and_then(|r| r.into_dimensions().ok());
-
     let format = path
         .extension()
         .and_then(|e| e.to_str())
         .map(|e| e.to_ascii_lowercase())
         .unwrap_or_default();
 
+    let dims = match format.as_str() {
+        #[cfg(target_os = "macos")]
+        "heic" | "heif" | "mov" => crate::apple_media::dimensions(path, format == "mov"),
+        _ => image::ImageReader::open(path)
+            .ok()
+            .and_then(|r| r.with_guessed_format().ok())
+            .and_then(|r| r.into_dimensions().ok()),
+    };
+    let mut exif = if format == "mov" {
+        None
+    } else {
+        read_exif(path)
+    };
+    if matches!(format.as_str(), "heic" | "heif") {
+        if let Some(fields) = &mut exif {
+            fields.orientation = 1;
+        }
+    }
+
     Ok(ImageMeta {
         width: dims.map(|(w, _)| w),
         height: dims.map(|(_, h)| h),
-        exif: read_exif(path),
+        exif,
         grade: read_grade(path, &format),
         format,
         file_size: fs_meta.len(),

@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+pub mod apple_media;
 pub mod cache_key;
 pub mod codec;
 pub mod image_scene;

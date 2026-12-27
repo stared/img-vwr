@@ -234,13 +234,14 @@ impl DevelopService {
         if !settings.crop.has_keystone() {
             settings.crop.focal = lens_focal(path);
         }
+        let ext = extension_of(path);
         Ok(DevelopState {
             width,
             height,
             as_shot,
             edited: stored.is_some(),
             settings,
-            needs_render: imgvwr_raw::is_raw_extension(&extension_of(path)),
+            needs_render: imgvwr_raw::is_raw_extension(&ext) || matches!(ext.as_str(), "heic" | "heif"),
         })
     }
 

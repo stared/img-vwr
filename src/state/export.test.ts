@@ -303,3 +303,9 @@ it("renders the edited member only when the pair is shown as one photo", () => {
   edits.add(jpg.path);
   expect(jobs(true)[0]?.path).toBe(jpg.path);
 });
+
+it("exports the still from a mixed selection and leaves the movie alone", () => {
+  const files = [file("/shoot/phone.HEIC"), file("/shoot/phone.MOV")];
+  const jobs = planAll(candidatesOf(files, files, new Set()), DEFAULT_OPTIONS);
+  expect(jobs.map(({ job }) => [job.path, job.kind])).toEqual([["/shoot/phone.HEIC", "render"]]);
+});

@@ -14,7 +14,7 @@ use tauri_specta::Event as _;
 
 use crate::events::{EmbeddingProgress, EmbeddingStatus};
 use crate::services::cache::{read_vector, write_vector, IndexingPass};
-use crate::services::thumbnails::ThumbnailService;
+use crate::services::thumbnails::{movie_poster, write_atomically, ThumbnailService};
 
 /// Keyed by (model id, image path or query phrase) so two models' vectors sit side by side.
 type VectorCache = Mutex<HashMap<(String, String), Arc<Vec<f32>>>>;
@@ -284,18 +284,16 @@ impl EmbeddingService {
         if cache_file.exists() {
             return Ok(cache_file);
         }
-        let ext = Path::new(path)
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.to_ascii_lowercase())
-            .unwrap_or_default();
-        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-        let webp = imgvwr_core::make_thumbnail(&ext, &bytes, &self.registry, THUMB_MAX_EDGE)
-            .map_err(|e| e.to_string())?;
-        std::fs::create_dir_all(&self.thumbs_dir).map_err(|e| e.to_string())?;
-        let tmp = cache_file.with_extension("webp.tmp");
-        std::fs::write(&tmp, webp).map_err(|e| e.to_string())?;
-        std::fs::rename(&tmp, &cache_file).map_err(|e| e.to_string())?;
+        let path = Path::new(path);
+        let webp = if let Some(poster) = movie_poster(path) {
+            poster?
+        } else {
+            let ext = path.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+            let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+            imgvwr_core::make_thumbnail(&ext, &bytes, &self.registry, THUMB_MAX_EDGE)
+                .map_err(|e| e.to_string())?
+        };
+        write_atomically(&cache_file, &webp).map_err(|e| e.to_string())?;
         Ok(cache_file)
     }
 }

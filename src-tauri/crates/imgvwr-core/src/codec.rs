@@ -29,6 +29,21 @@ pub trait ImageCodec: Send + Sync {
     /// `ext` is lowercased; `magic` is the file's first bytes.
     fn probe(&self, ext: &str, magic: &[u8]) -> bool;
     fn decode(&self, bytes: &[u8]) -> Result<DecodedImage, CodecError>;
+    /// Decoders may downsample while decoding. Zero requests full resolution.
+    fn upright(&self, bytes: &[u8], _edge: u32) -> Result<image::RgbaImage, CodecError> {
+        let img = self.decode(bytes)?.into_image()?;
+        Ok(crate::thumbs::apply_orientation(
+            img,
+            crate::thumbs::exif_orientation(bytes),
+        ))
+    }
+}
+
+impl DecodedImage {
+    pub fn into_image(self) -> Result<image::RgbaImage, CodecError> {
+        image::RgbaImage::from_raw(self.width, self.height, self.rgba)
+            .ok_or_else(|| CodecError::Decode("pixel buffer size mismatch".into()))
+    }
 }
 
 pub struct CodecRegistry {
@@ -41,7 +56,11 @@ impl CodecRegistry {
     }
 
     pub fn builtin() -> Self {
-        Self::new(vec![Arc::new(ImageCrateCodec)])
+        Self::new(vec![
+            #[cfg(target_os = "macos")]
+            Arc::new(crate::apple_media::Heic),
+            Arc::new(ImageCrateCodec),
+        ])
     }
 
     pub fn find(&self, ext: &str, magic: &[u8]) -> Option<&dyn ImageCodec> {
@@ -49,6 +68,17 @@ impl CodecRegistry {
             .iter()
             .find(|c| c.probe(ext, magic))
             .map(|c| c.as_ref())
+    }
+
+    pub fn upright(
+        &self,
+        ext: &str,
+        bytes: &[u8],
+        edge: u32,
+    ) -> Result<image::RgbaImage, CodecError> {
+        self.find(ext, &bytes[..bytes.len().min(16)])
+            .ok_or(CodecError::Unsupported)?
+            .upright(bytes, edge)
     }
 
     pub fn decode(&self, ext: &str, bytes: &[u8]) -> Result<DecodedImage, CodecError> {

@@ -1,3 +1,4 @@
+import { isMovie } from "./state/media";
 import { formatChord } from "./registry/keybindings";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
@@ -47,7 +48,7 @@ function useDevelopSession() {
   const open = useDevelopStore((s) => s.open);
   const close = useDevelopStore((s) => s.close);
   useEffect(() => {
-    if (path === undefined || !isLocal(path)) {
+    if (path === undefined || !isLocal(path) || isMovie(path)) {
       close();
       return;
     }

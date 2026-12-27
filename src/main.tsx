@@ -10,6 +10,7 @@ import { registerBuiltinCommands, registerSortCommands } from "./commands/builti
 import { registerCopyCommands } from "./commands/copy";
 import { registerDevelopCommands } from "./commands/develop";
 import { registerThemes } from "./features/themes";
+import { registerMovies } from "./features/movies";
 import { registerMap } from "./features/map";
 import { registerMosaic } from "./features/mosaic";
 import { registerScenes } from "./features/scenes";
@@ -79,6 +80,7 @@ registerSourceCommands();
 startEmbeddings();
 registerSimilarity();
 registerLabels();
+registerMovies();
 registerThumbCrops();
 if (isMac) registerPeople();
 registerDevelopCommands();

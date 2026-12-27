@@ -1,3 +1,4 @@
+import { isMovie } from "./media";
 import type { FileEntry } from "../ipc";
 
 const RAW_HINTS = new Set([
@@ -38,6 +39,8 @@ export function stackKeyOf(entry: FileEntry): string {
 }
 
 export function stackKeyOfPath(path: string): string {
+  // A motion clip and its still may share a stem. Keep both independently selectable.
+  if (isMovie(path)) return "movie:" + path;
   const slash = path.lastIndexOf("/");
   const dir = slash < 0 ? "" : path.slice(0, slash);
   const name = slash < 0 ? path : path.slice(slash + 1);

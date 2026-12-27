@@ -1,3 +1,4 @@
+import { isMovie } from "../state/media";
 import { registerCommand, type CommandContext } from "../registry/commands";
 import { useDevelopStore } from "../state/develop";
 import { showsInspector, useAppStore } from "../state/store";
@@ -16,7 +17,7 @@ export function registerDevelopCommands(): void {
     menus: [{ menu: "image", section: "develop", submenu: null, label: "Export…" }],
     when: (ctx: CommandContext) => {
       const s = ctx.store.getState();
-      return s.scope?.kind === "folder" && s.selection.length > 0;
+      return s.scope?.kind === "folder" && s.selection.some((path) => !isMovie(path));
     },
     run: () => {
       useAppStore.getState().setExportOpen(true);

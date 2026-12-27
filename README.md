@@ -19,6 +19,8 @@ These builds lack a verified publisher signature and Apple notarization. Your sy
 
 **Photo formats** include JPEG, PNG, WebP and GIF. AVIF support depends on your system. Face detection and copying files to the clipboard currently require macOS.
 
+**On macOS**, you can browse, edit and export HEIC and HEIF photos. MOV clips have a play icon. Open one to play, pause or seek. Playback depends on your Mac’s codec support. Photo edits and exports skip movies.
+
 **RAW photos** use the sensor data on supported Macs. Camera support depends on your macOS version. On Windows and Linux, imgvwr can open some RAW files using the JPEG preview stored inside. Darkroom shows the preview’s resolution. Edits and exports use those pixels, which may be smaller than the original. If the preview is missing or too small, open the separate camera JPEG if you have one.
 
 ## Pick your favorites

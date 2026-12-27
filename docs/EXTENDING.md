@@ -29,6 +29,7 @@ Add `register<Name>()` to `src/main.tsx`. Registries, all in `src/registry/`:
 | `keybindings.ts` | `registerKeybindings` — the feature's default chords |
 | `panels.ts` | a left or right sidebar panel, placed by `order` |
 | `badges.tsx` | a mark on gallery cells and in the status bar |
+| `viewers.ts` | a file viewer for an extension in Darkroom and single-file view, such as MOV playback |
 | `views.tsx` | a gallery view, with its own `Knobs` and stacking rule |
 | `sources.ts` | an image source besides folders (Reddit, Commons) |
 | `facts.ts` | a line of photo facts |

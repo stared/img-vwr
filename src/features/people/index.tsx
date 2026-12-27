@@ -1,8 +1,9 @@
+import { isMovie } from "../../state/media";
 import { events } from "../../ipc";
 import { registerFilterField } from "../../registry/filters";
 import { always, registerPanel } from "../../registry/panels";
 import { selectValues } from "../../state/query";
-import { useAppStore } from "../../state/store";
+import { useAppStore, visibleOf } from "../../state/store";
 import "./people.css";
 import { BgIcon, CountsRow, GroupIcon, PeoplePanel, personLabel, SoloIcon } from "./PeoplePanel";
 import {
@@ -122,7 +123,8 @@ export function registerPeople(): void {
     fill: false,
     when: () => {
       const s = useAppStore.getState();
-      return s.selectedIndex !== null && s.scope?.kind === "folder";
+      return s.selectedIndex !== null && s.scope?.kind === "folder"
+        && !isMovie(visibleOf(s, s.query)[s.selectedIndex]?.path ?? "");
     },
   });
 
