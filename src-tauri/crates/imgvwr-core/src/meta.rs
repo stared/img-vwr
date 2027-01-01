@@ -176,6 +176,42 @@ pub fn read_camera_decisions(path: &Path) -> CameraDecisions {
     d
 }
 
+/// Which white balance setting the camera was on, in the words of its menu; Nikon only.
+pub fn read_white_balance_mode(path: &Path) -> Option<String> {
+    let file = File::open(path).ok()?;
+    let data = exif::Reader::new()
+        .read_from_container(&mut BufReader::new(file))
+        .ok()?;
+    match &data.get_field(exif::Tag::MakerNote, exif::In::PRIMARY)?.value {
+        exif::Value::Undefined(note, _) => nikon_white_balance(note),
+        _ => None,
+    }
+}
+
+/// A Nikon maker note is a 10-byte signature followed by a TIFF block of its own.
+fn nikon_white_balance(note: &[u8]) -> Option<String> {
+    const WHITE_BALANCE: exif::Tag = exif::Tag(exif::Context::Tiff, 0x0005);
+    let tiff = note.strip_prefix(b"Nikon\0")?.get(4..)?;
+    let data = exif::Reader::new()
+        .continue_on_error(true)
+        .read_raw(tiff.to_vec())
+        .or_else(|e| e.distill_partial_result(|_| {}))
+        .ok()?;
+    let raw = match &data.get_field(WHITE_BALANCE, exif::In::PRIMARY)?.value {
+        exif::Value::Ascii(parts) => String::from_utf8_lossy(parts.first()?).trim().to_owned(),
+        _ => return None,
+    };
+    Some(match raw.as_str() {
+        "" => return None,
+        "AUTO" => "auto".into(),
+        "AUTO0" => "auto, keep white".into(),
+        "AUTO1" => "auto, keep overall atmosphere".into(),
+        "AUTO2" => "auto, keep warm lighting".into(),
+        "NATURAL AUTO" => "natural light auto".into(),
+        other => other.to_lowercase(),
+    })
+}
+
 fn read_head(path: &Path, len: usize) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
     let mut buf = vec![0u8; len];
@@ -339,6 +375,29 @@ mod tests {
         assert_eq!(xmp_number(head, "Clarity2012"), Some(5.0));
         assert_eq!(xmp_number(head, "Texture"), None, "absent field is None");
         assert_eq!(xmp_number(head, "CameraProfile"), None, "non-numeric is None");
+    }
+
+    fn nikon_note(mode: &str) -> Vec<u8> {
+        let field = exif::Field {
+            tag: exif::Tag(exif::Context::Tiff, 0x0005),
+            ifd_num: exif::In::PRIMARY,
+            value: exif::Value::Ascii(vec![mode.as_bytes().to_vec()]),
+        };
+        let mut writer = exif::experimental::Writer::new();
+        writer.push_field(&field);
+        let mut tiff = std::io::Cursor::new(Vec::new());
+        writer.write(&mut tiff, false).unwrap();
+        [b"Nikon\0\x02\x11\0\0".as_slice(), tiff.get_ref()].concat()
+    }
+
+    #[test]
+    fn the_white_balance_mode_reads_as_the_cameras_menu_names_it() {
+        let mode = |raw| nikon_white_balance(&nikon_note(raw));
+        assert_eq!(mode("NATURAL AUTO").as_deref(), Some("natural light auto"));
+        assert_eq!(mode("AUTO0       ").as_deref(), Some("auto, keep white"));
+        assert_eq!(mode("SUNNY       ").as_deref(), Some("sunny"));
+        assert_eq!(mode("            "), None);
+        assert_eq!(nikon_white_balance(b"Canon"), None);
     }
 
     #[test]

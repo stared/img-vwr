@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { FileEntry } from "../ipc";
 import {
   collapseStacks,
+  editedLeads,
   groupStacks,
   isRawEntry,
   leadOf,
@@ -92,6 +93,19 @@ describe("collapseStacks", () => {
   it("changes nothing when a folder holds no pairs", () => {
     const singles = [file("/p/a.JPG"), file("/p/b.JPG")];
     expect(collapseStacks(singles, {}, "jpg")).toEqual(singles);
+  });
+});
+
+describe("editedLeads", () => {
+  it("keeps a pair on the JPEG that carries its only edits", () => {
+    expect(editedLeads(shoot, new Set(["/p/DSC_0001.JPG"]))).toEqual({
+      "/p/DSC_0001": "/p/DSC_0001.JPG",
+    });
+  });
+
+  it("leaves the raw in front once it is edited too, and says nothing about lone files", () => {
+    const edited = new Set(["/p/DSC_0001.JPG", "/p/DSC_0001.NEF", "/p/DSC_0002.JPG"]);
+    expect(editedLeads(shoot, edited)).toEqual({});
   });
 });
 

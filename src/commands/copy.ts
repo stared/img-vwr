@@ -11,10 +11,12 @@ type CopyStep =
   | { kind: "file"; path: string }
   | { kind: "render"; path: string; exif: ExifSource };
 
-export function copyPlan(candidates: Candidate[]): CopyStep[] {
+export function copyPlan(candidates: Candidate[], collapsed: boolean): CopyStep[] {
   return candidates.map((candidate) => {
     if (!candidate.edited) {
-      return { kind: "file", path: candidate.entry.path };
+      // An untouched pair shows the camera's JPEG, whichever file leads it.
+      const shown = (collapsed ? jpegOf(candidate) : null) ?? candidate.entry;
+      return { kind: "file", path: shown.path };
     }
     // Renders take the sibling JPEG's EXIF where there is one.
     const jpeg = jpegOf(candidate);
@@ -35,7 +37,8 @@ async function copySelection(): Promise<void> {
   const edited = new Set(
     await api.developEditedPaths(filesBehind(state, photographs).map((e) => e.path)).catch(() => []),
   );
-  const plan = copyPlan(candidatesOf(photographs, state.entries, edited, stacksCollapse(state)));
+  const collapsed = stacksCollapse(state);
+  const plan = copyPlan(candidatesOf(photographs, state.entries, edited, collapsed), collapsed);
 
   // developExport never overwrites, so repeated copies of a re-edited photograph keep their versions.
   const folder = await tempDir();

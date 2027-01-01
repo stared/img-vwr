@@ -580,3 +580,16 @@ fn embedded_preview_opens_edits_and_exports_without_a_sensor_decoder() {
     assert!(image[(30, 20)][0] > 120);
     assert_eq!(std::fs::read(raw).unwrap(), bytes);
 }
+
+#[test]
+fn only_sensor_pixels_claim_a_camera_balance() {
+    let (dir, svc) = service_with_sensor();
+    let raw_like = dir.path().join("frame.sensor");
+    std::fs::write(&raw_like, b"pretend sensor data").unwrap();
+    let raw = svc.state(raw_like.to_str().unwrap()).unwrap();
+    assert_eq!(raw.rendering, imgvwr_core::Rendering::SceneReferred);
+
+    let jpeg = svc.state(sample(dir.path(), "done.png").to_str().unwrap()).unwrap();
+    assert_eq!(jpeg.rendering, imgvwr_core::Rendering::AlreadyRendered);
+    assert_eq!(jpeg.balance_mode, None);
+}

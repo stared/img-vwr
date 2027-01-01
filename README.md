@@ -44,7 +44,9 @@ In Darkroom, adjust exposure, white balance and color in the right panel. Press 
 
 imgvwr stores edits, ratings and tags locally. Editing leaves the original files unchanged. To share an edited photo, select it and choose **Export…** from the right-click menu. Choose a destination folder and a JPEG or PNG output.
 
-**Shooting RAW + JPEG?** By default, imgvwr copies the camera’s JPEG for unedited pairs. Choose **developed like the rest** to apply your export settings to those photos too.
+**Colors look off?** Under **Colour**, **Auto** balances the photo on its own grays and **As shot** goes back to the camera’s reading. **Copy Develop Settings** and **Paste Develop Settings** carry the balance to every selected RAW photo.
+
+**Shooting RAW + JPEG?** On macOS, Darkroom edits the RAW file of a pair, unless you already edited its JPEG. When exporting, imgvwr copies the camera’s JPEG for unedited pairs. Choose **developed like the rest** to apply your export settings to those photos too.
 
 ## Useful shortcuts
 

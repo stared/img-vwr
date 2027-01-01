@@ -1,5 +1,5 @@
 import type { Crop, FileEntry } from "../ipc";
-import { developCrops } from "../ipc";
+import { api, developCrops } from "../ipc";
 import { isCropped } from "./crop";
 import { useDevelopStore } from "./develop";
 import { useAppStore } from "./store";
@@ -22,6 +22,18 @@ export function registerThumbCrops(): void {
     const epoch = state.epoch;
     void developCrops(fresh.map((e) => e.path)).then(
       (crops) => useAppStore.getState().cropsLoaded(crops, epoch),
+      () => {},
+    );
+  });
+
+  // Asked once a scan has settled: which file leads depends on both members of a pair.
+  let settled: FileEntry[] | null = null;
+  useAppStore.subscribe((state) => {
+    if (state.status !== "loaded" || state.entries === settled) return;
+    settled = state.entries;
+    const epoch = state.epoch;
+    void api.developEditedPaths(state.entries.map((e) => e.path)).then(
+      (paths) => useAppStore.getState().editsLoaded(paths, epoch),
       () => {},
     );
   });

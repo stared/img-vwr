@@ -183,7 +183,6 @@ function showing(selected: number[], anchor: number | null = null) {
     thumbs: {},
     thumbErrors: {},
     stacking: false,
-    stackLead: "jpg" as const,
     preferredMember: {},
     viewMode: "gallery" as const,
     galleryLayout: "grid" as const,
@@ -396,8 +395,7 @@ describe("a selection follows its photograph across a collapse", () => {
     similarity: null,
     stacking: true,
     // Raw-led so the collapse genuinely swaps which file is showing — the harder case.
-    stackLead: "raw" as const,
-    preferredMember: {},
+    preferredMember: { "/p/DSC_1": "/p/DSC_1.NEF" },
     viewMode: "gallery" as const,
     galleryLayout: "grid" as const,
     selection: [] as string[],

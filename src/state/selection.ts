@@ -108,7 +108,6 @@ export type VisibleInputs = Pick<
   | "selection"
   | "selectionAnchor"
   | "stacking"
-  | "stackLead"
   | "preferredMember"
   | "viewMode"
   | "galleryLayout"

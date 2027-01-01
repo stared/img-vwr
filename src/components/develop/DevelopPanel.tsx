@@ -4,7 +4,7 @@ import { isLocal } from "../../ipc";
 
 import { parseNumber, Slider } from "../shell/Slider";
 import { ASPECT_CHOICES, isPortrait } from "../../state/crop";
-import { groupStacks, siblingsOf } from "../../state/stacks";
+import { groupStacks, isRawEntry, siblingsOf } from "../../state/stacks";
 import { useAppStore, useSelectedEntry } from "../../state/store";
 import {
   baselineOf,
@@ -15,11 +15,17 @@ import {
   isAtOpening,
   PARAM_SPECS,
   presetOf,
+  sameBalance,
   TEMPERATURE_RANGE,
   TINT_RANGE,
   useDevelopStore,
   type ParamSpec,
 } from "../../state/develop";
+
+function signed(value: number, unit: string): string {
+  const rounded = Math.round(value);
+  return `${rounded > 0 ? "+" : ""}${rounded}${unit}`;
+}
 
 function Group({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   const contentId = useId();
@@ -43,6 +49,7 @@ export function DevelopPanel() {
   const entry = useSelectedEntry();
   const [autoPending, setAutoPending] = useState(false);
   const [autoError, setAutoError] = useState<string | null>(null);
+  const [balancePending, setBalancePending] = useState(false);
   const [uprightPending, setUprightPending] = useState(false);
 
   const session = useDevelopStore((s) => s.session);
@@ -51,6 +58,9 @@ export function DevelopPanel() {
   const setTemperature = useDevelopStore((s) => s.setTemperature);
   const setTint = useDevelopStore((s) => s.setTint);
   const setPicking = useDevelopStore((s) => s.setPicking);
+  const autoWhiteBalance = useDevelopStore((s) => s.autoWhiteBalance);
+  const asShotWhiteBalance = useDevelopStore((s) => s.asShotWhiteBalance);
+  const pasting = useDevelopStore((s) => s.pasting);
   const reset = useDevelopStore((s) => s.reset);
   const presets = useDevelopStore((s) => s.presets);
   const applyPreset = useDevelopStore((s) => s.applyPreset);
@@ -90,6 +100,10 @@ export function DevelopPanel() {
   const cropped = isCropped(settings.crop);
   const untouched = !info.edited && !cropped && isAtOpening(session);
   const developedSize = displayedSize(info, settings.crop);
+
+  const sensor = info.rendering === "sceneReferred";
+  const asShot = sameBalance(settings.whiteBalance, info.asShot);
+  const balanceOrigin = sensor ? "the camera's own reading" : "the file as it is";
 
   const renderParam = (spec: ParamSpec) => {
     const value = settings.params[spec.key];
@@ -138,6 +152,7 @@ export function DevelopPanel() {
       {!isMac && info.needsRender && (
         <p className="develop-note">Editing embedded JPEG · {info.width} × {info.height} px</p>
       )}
+      {pasting && <p className="develop-note" role="status">Pasting settings · {pasting.done} of {pasting.total}</p>}
       {autoError && <p className="develop-error" role="alert">{autoError}</p>}
       {session.error !== null && <p className="develop-error" role="alert">{session.error}</p>}
 
@@ -174,6 +189,52 @@ export function DevelopPanel() {
       </Group>
 
       <Group title="Colour">
+        <div className="develop-balance">
+          {sensor ? (
+            <>
+              <button
+                className={asShot ? "develop-toggle on" : "develop-toggle"}
+                aria-pressed={asShot}
+                title="The balance the camera chose for this photo"
+                onClick={asShotWhiteBalance}
+              >
+                As shot {Math.round(info.asShot.temperature)} K
+              </button>
+              <button
+                className="develop-toggle"
+                aria-busy={balancePending}
+                disabled={balancePending}
+                title="Finds the greys in the photo and balances on them, whatever the camera chose"
+                onClick={() => {
+                  setBalancePending(true);
+                  setAutoError(null);
+                  void autoWhiteBalance()
+                    .catch(() => setAutoError("Auto white balance failed. Please try again."))
+                    .finally(() => setBalancePending(false));
+                }}
+              >
+                Auto
+              </button>
+            </>
+          ) : sibling && isMac && isRawEntry(sibling) && (
+            <button
+              className="develop-toggle"
+              title="Colour edits on a JPEG are lossy; the raw beside it holds everything the sensor saw"
+              onClick={() => preferMember(sibling.path)}
+            >
+              Edit the {sibling.formatHint.toUpperCase()}
+            </button>
+          )}
+          <button
+            className={session.picking ? "develop-toggle armed" : "develop-toggle"}
+            aria-pressed={session.picking}
+            title="Click something grey or white in the photo"
+            onClick={() => setPicking(!session.picking)}
+          >
+            {session.picking ? "Cancel picker" : "Pick neutral"}
+          </button>
+        </div>
+        {info.balanceMode !== null && <p className="develop-note">Camera mode: {info.balanceMode}</p>}
         <Slider
           label="temperature"
           value={settings.whiteBalance.temperature}
@@ -181,11 +242,18 @@ export function DevelopPanel() {
           min={TEMPERATURE_RANGE.min}
           max={TEMPERATURE_RANGE.max}
           step={TEMPERATURE_RANGE.step}
-          display={`${Math.round(settings.whiteBalance.temperature)} K`}
-          parse={parseNumber}
-          ticks={[{ at: info.asShot.temperature, title: "as the camera measured it" }]}
+          display={
+            sensor
+              ? `${Math.round(settings.whiteBalance.temperature)} K`
+              : signed(settings.whiteBalance.temperature - info.asShot.temperature, " K")
+          }
+          parse={(text) => {
+            const typed = parseNumber(text);
+            return typed === null || sensor ? typed : info.asShot.temperature + typed;
+          }}
+          ticks={[{ at: info.asShot.temperature, title: balanceOrigin }]}
           layout="inline"
-          title="Warm to the right, cool to the left. The mark is the camera's own reading."
+          title={`Warm to the right, cool to the left. The mark is ${balanceOrigin}.`}
           onChange={setTemperature}
         />
         <Slider
@@ -195,22 +263,13 @@ export function DevelopPanel() {
           min={TINT_RANGE.min}
           max={TINT_RANGE.max}
           step={TINT_RANGE.step}
-          display={`${settings.whiteBalance.tint > 0 ? "+" : ""}${Math.round(
-            settings.whiteBalance.tint,
-          )}`}
+          display={signed(settings.whiteBalance.tint, "")}
           parse={parseNumber}
-          ticks={[{ at: info.asShot.tint, title: "as the camera measured it" }]}
+          ticks={[{ at: info.asShot.tint, title: balanceOrigin }]}
           layout="inline"
-          title="Green to the left, magenta to the right. The mark is the camera's own reading."
+          title={`Green to the left, magenta to the right. The mark is ${balanceOrigin}.`}
           onChange={setTint}
         />
-        <button
-          className={session.picking ? "develop-toggle armed" : "develop-toggle"}
-          aria-pressed={session.picking}
-          onClick={() => setPicking(!session.picking)}
-        >
-          {session.picking ? "Cancel picker" : "Pick neutral colour"}
-        </button>
         {PARAM_SPECS.filter((spec) => spec.key === "vibrance" || spec.key === "saturation").map(renderParam)}
       </Group>
 

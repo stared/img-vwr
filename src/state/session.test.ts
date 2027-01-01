@@ -112,7 +112,6 @@ describe("restoreSession", () => {
           sort: { key: "taken", dir: "desc" },
         },
         stacking: false,
-        stackLead: "raw",
         develop: { caption: "off", gridlines: true, folded: { Crop: true } },
       }),
     );
@@ -125,7 +124,6 @@ describe("restoreSession", () => {
       sort: { key: "taken", dir: "desc" },
     });
     expect(s.stacking).toBe(false);
-    expect(s.stackLead).toBe("raw");
     const d = useDevelopStore.getState();
     expect(d.caption).toBe("off");
     expect(d.gridlines).toBe(true);

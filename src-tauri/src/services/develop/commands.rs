@@ -113,6 +113,19 @@ pub async fn develop_pick_white_balance(
         .map_err(|e| e.to_string())?
 }
 
+/// The balance the picture itself suggests, whatever the camera chose.
+#[tauri::command]
+#[specta::specta]
+pub async fn develop_auto_white_balance(
+    service: State<'_, Arc<DevelopService>>,
+    path: String,
+) -> Result<imgvwr_core::WhiteBalance, String> {
+    let service = Arc::clone(service.inner());
+    tauri::async_runtime::spawn_blocking(move || service.auto_white_balance(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn develop_save(

@@ -139,7 +139,7 @@ pub fn is_camera_default(
         && (settings.white_balance.tint - as_shot.tint).abs() < 0.5;
     settings.look == CAMERA
         && settings.params == opening_params(rendering)
-        && settings.crop == crate::crop::Crop::FULL
+        && settings.crop.is_full()
         && wb_untouched
 }
 
@@ -191,6 +191,12 @@ mod tests {
         let mut warmed = opening.clone();
         warmed.white_balance.temperature += 100.0;
         assert!(!is_camera_default(&warmed, as_shot, Rendering::SceneReferred));
+        let mut lens = opening.clone();
+        lens.crop.focal = 50.0;
+        assert!(
+            is_camera_default(&lens, as_shot, Rendering::SceneReferred),
+            "which lens was on is not an edit"
+        );
         let mut cropped = opening.clone();
         cropped.crop.width = 0.5;
         assert!(!is_camera_default(&cropped, as_shot, Rendering::SceneReferred));

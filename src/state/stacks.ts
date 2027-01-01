@@ -80,6 +80,21 @@ export function leadOf(
   return picked ?? wanted ?? members[0] ?? null;
 }
 
+/** stack key → the finished file whose edits its raw does not have. */
+export function editedLeads(
+  entries: FileEntry[],
+  edited: ReadonlySet<string>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, members] of groupStacks(entries)) {
+    const raws = members.filter(isRawEntry);
+    if (raws.length === 0 || raws.some((m) => edited.has(m.path))) continue;
+    const finished = members.find((m) => edited.has(m.path));
+    if (finished) out[key] = finished.path;
+  }
+  return out;
+}
+
 /** Each stack kept where its first member sat. */
 export function collapseStacks(
   entries: FileEntry[],

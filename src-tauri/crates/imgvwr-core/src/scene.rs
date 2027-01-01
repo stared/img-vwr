@@ -249,6 +249,82 @@ pub fn neutral_by_measurement(
     Ok(balance)
 }
 
+/// White balance found from the picture alone: a brightness-weighted average first, then rounds that trust
+/// only pixels already close to grey. The camera's reading is only the fallback; starting there settles beside a wrong one.
+/// Against 151 frames the camera balanced well: median 15 mired apart, p90 58 (coloured stage light).
+pub fn neutral_automatic(scene: &dyn SceneImage) -> Result<WhiteBalance, SceneError> {
+    /// Past this the picture's own colours were taken for the light's.
+    const PLAUSIBLE_TINT: f32 = 30.0;
+    let start = WhiteBalance {
+        temperature: 5000.0,
+        tint: 0.0,
+    };
+    let rough = settle(scene, start, false)?;
+    let found = settle(scene, rough, true)?;
+    if found.tint.abs() <= PLAUSIBLE_TINT {
+        return Ok(found);
+    }
+    settle(scene, scene.as_shot(), true)
+}
+
+/// Repeatedly measures the light under the balance so far and moves toward cancelling it.
+fn settle(
+    scene: &dyn SceneImage,
+    start: WhiteBalance,
+    near_grey: bool,
+) -> Result<WhiteBalance, SceneError> {
+    const EDGE: u32 = 160;
+    const ROUNDS: usize = 5;
+    /// Core Image moves further per kelvin than our model; see `neutral_by_measurement`.
+    const SENSITIVITY: f32 = 1.5;
+    let mut balance = start;
+    for _ in 0..ROUNDS {
+        let image = scene.render(RenderRequest {
+            max_edge: EDGE,
+            white_balance: balance,
+            region: Region::FULL,
+        })?;
+        let Some(light) = light_colour(&image.rgb, near_grey) else {
+            return Ok(scene.as_shot()); // black or blown out: nothing to measure
+        };
+        let proposed = white_balance_for_sample(balance, light);
+        balance = WhiteBalance {
+            temperature: (balance.temperature.ln()
+                + (proposed.temperature.ln() - balance.temperature.ln()) / SENSITIVITY)
+                .exp()
+                .clamp(2000.0, 12000.0),
+            tint: (balance.tint + (proposed.tint - balance.tint) / SENSITIVITY).clamp(-60.0, 60.0),
+        };
+    }
+    Ok(balance)
+}
+
+/// The colour of the light: a power mean over usable pixels, or a plain mean over the nearly grey ones.
+fn light_colour(rgb: &[f32], near_grey: bool) -> Option<[f32; 3]> {
+    /// Spread in ln(R/G), ln(B/G) within which a pixel counts as nearly grey.
+    const GREY: f32 = 0.2;
+    let power = if near_grey { 1.0 } else { 6.0 };
+    let mut sum = [0f64; 3];
+    let mut total = 0f64;
+    for px in rgb.as_chunks::<3>().0 {
+        let [r, g, b] = *px;
+        if r.min(g).min(b) <= 0.002 || r.max(g).max(b) > 0.9 {
+            continue;
+        }
+        let weight = if near_grey {
+            let (red, blue) = ((r / g).ln(), (b / g).ln());
+            f64::from((-(red * red + blue * blue) / (2.0 * GREY * GREY)).exp())
+        } else {
+            1.0
+        };
+        for (s, v) in sum.iter_mut().zip(px) {
+            *s += weight * f64::from(*v).powf(power);
+        }
+        total += weight;
+    }
+    (total >= 1.0).then(|| sum.map(|s| (s / total).powf(1.0 / power) as f32))
+}
+
 /// ln(R/B) — the axis colour temperature moves along.
 fn warmth(rgb: [f32; 3]) -> f32 {
     safe_ratio(rgb[0], rgb[2]).ln()
@@ -409,6 +485,71 @@ pub fn linear_to_srgb(v: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Surfaces of known colour under a known light.
+    struct LitScene {
+        light: WhiteBalance,
+        surfaces: Vec<[f32; 3]>,
+    }
+
+    impl SceneImage for LitScene {
+        fn native_size(&self) -> (u32, u32) {
+            (self.surfaces.len() as u32, 1)
+        }
+        fn rendering(&self) -> Rendering {
+            Rendering::SceneReferred
+        }
+        /// Deliberately wrong, as a daylight-only auto mode is under a lamp.
+        fn as_shot(&self) -> WhiteBalance {
+            WhiteBalance {
+                temperature: 4900.0,
+                tint: 0.0,
+            }
+        }
+        fn render(&self, req: RenderRequest) -> Result<LinearImage, SceneError> {
+            let gains = white_balance_gains(self.light, req.white_balance);
+            Ok(LinearImage {
+                width: self.surfaces.len() as u32,
+                height: 1,
+                rgb: self
+                    .surfaces
+                    .iter()
+                    .flat_map(|s| [s[0] * gains[0], s[1] * gains[1], s[2] * gains[2]])
+                    .collect(),
+            })
+        }
+        fn neutral_at(&self, _: f32, _: f32, w: WhiteBalance) -> Result<WhiteBalance, SceneError> {
+            Ok(w)
+        }
+    }
+
+    #[test]
+    fn automatic_balance_finds_the_light_not_the_cameras_guess() {
+        let mut surfaces = vec![[0.2, 0.2, 0.2]; 60];
+        surfaces.extend(vec![[0.3, 0.12, 0.05]; 30]); // wood
+        for temperature in [2750.0, 6500.0] {
+            let light = WhiteBalance {
+                temperature,
+                tint: 4.0,
+            };
+            let scene = LitScene {
+                light,
+                surfaces: surfaces.clone(),
+            };
+            let found = neutral_automatic(&scene).unwrap();
+            let off = (1e6 / found.temperature - 1e6 / temperature).abs();
+            assert!(off < 12.0, "{temperature} K light read as {found:?}");
+        }
+    }
+
+    #[test]
+    fn a_black_frame_keeps_the_cameras_balance() {
+        let scene = LitScene {
+            light: WhiteBalance::D65,
+            surfaces: vec![[0.0; 3]; 10],
+        };
+        assert_eq!(neutral_automatic(&scene).unwrap(), scene.as_shot());
+    }
 
     #[test]
     fn full_region_covers_the_whole_frame() {

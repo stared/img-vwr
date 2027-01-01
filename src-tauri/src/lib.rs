@@ -57,6 +57,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             services::develop::develop_crops,
             services::develop::develop_export,
             services::develop::develop_pick_white_balance,
+            services::develop::develop_auto_white_balance,
             // Features: delete a block together with its module
             features::faces::faces_index,
             features::faces::faces_people,

@@ -248,6 +248,17 @@ async developPickWhiteBalance(path: string, x: number, y: number, settings: Deve
 }
 },
 /**
+ * The balance the picture itself suggests, whatever the camera chose.
+ */
+async developAutoWhiteBalance(path: string) : Promise<Result<WhiteBalance, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("develop_auto_white_balance", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Progress arrives as `faces-progress` events.
  */
 async facesIndex(paths: string[], epoch: number) : Promise<void> {
@@ -421,7 +432,15 @@ basis: string;
  * in slider positions, and applying the look to them too would render twice as strong.
  */
 look?: string }
-export type DevelopState = { width: number; height: number; asShot: WhiteBalance; settings: DevelopSettings; edited: boolean; 
+export type DevelopState = { width: number; height: number; asShot: WhiteBalance; 
+/**
+ * Only scene-referred pixels have a camera reading; a finished picture's `as_shot` is a placeholder.
+ */
+rendering: Rendering; 
+/**
+ * The camera's white balance setting, where the file records one.
+ */
+balanceMode: string | null; settings: DevelopSettings; edited: boolean; 
 /**
  * True when the webview cannot display this file itself.
  */
@@ -557,6 +576,10 @@ note: string; params: DevelopParams }
  * Mirrors `imgvwr_core::Region`, which deliberately carries no serde attributes.
  */
 export type RegionArg = { x: number; y: number; width: number; height: number }
+/**
+ * SceneReferred pixels get a look chosen on open; AlreadyRendered ones must not be graded twice.
+ */
+export type Rendering = "sceneReferred" | "alreadyRendered"
 export type ScanBatch = { entries: FileEntry[]; epoch: number; done: boolean }
 export type SimilarityScore = { path: string; score: number }
 export type ThumbnailFailed = { path: string; error: string; epoch: number }

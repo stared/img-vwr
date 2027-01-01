@@ -23,6 +23,10 @@ opt-level = 2
 [profile.dev.package.imgvwr-core]
 opt-level = 3
 
+# Every slider drag runs this per pixel; unoptimized a raw preview takes seconds.
+[profile.dev.package.imgvwr-develop]
+opt-level = 3
+
 [package]
 name = "imgvwr"
 default-run = "imgvwr"

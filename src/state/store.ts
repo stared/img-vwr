@@ -33,7 +33,7 @@ import {
 } from "./collection";
 import { DEFAULT_OPTIONS, type ExportOptions } from "./export";
 import type { Query, RangeOp, SelectValues, Sort } from "./query";
-import { stackKeyOf, type StackLead } from "./stacks";
+import { editedLeads, stackKeyOf } from "./stacks";
 import {
   movedSelection,
   withDeleted,
@@ -100,8 +100,7 @@ export interface AppState extends FileCaches {
   rowNavigator: ((direction: 1 | -1) => void) | null;
   /** Collapse raw+JPEG pairs into one photograph — only where one is on screen at a time; see `stacksCollapse`. */
   stacking: boolean;
-  stackLead: StackLead;
-  /** stack key → the member the user chose to show; absent means `stackLead` decides. */
+  /** stack key → the member to show: the one picked, or a JPEG that already carries the edits. Absent means the raw. */
   preferredMember: Record<string, string>;
   /** Photograph keys spread open in the filmstrip; strip-only — the visible list stays collapsed, one photograph one index. */
   expandedStacks: Record<string, true>;
@@ -167,7 +166,8 @@ interface AppActions {
   setRowNavigator: (navigator: ((direction: 1 | -1) => void) | null) => void;
   /** Fresh banded similarities for exactly this visible list. */
   toggleStacking: () => void;
-  toggleStackLead: () => void;
+  /** Pairs edited on their JPEG keep showing it; a pick made by hand stands. */
+  editsLoaded: (paths: string[], epoch: number) => void;
   /** Show `path` in place of whatever its stack was showing. */
   preferMember: (path: string) => void;
   toggleStackExpanded: (key: string) => void;
@@ -252,7 +252,6 @@ export const initialState: AppState = {
   rowNavigator: null,
   // On by default: a raw+JPEG folder otherwise shows every photograph twice.
   stacking: true,
-  stackLead: "jpg",
   preferredMember: {},
   expandedStacks: {},
   selectedIndex: null,
@@ -524,9 +523,15 @@ export const useAppStore = create<AppState & AppActions>()((set, get) => ({
   toggleStacking: () =>
     set((s) => withSelectionHeld(s, { stacking: !s.stacking })),
 
-  // Held: every unpicked stack changes which file represents it.
-  toggleStackLead: () =>
-    set((s) => withSelectionHeld(s, { stackLead: s.stackLead === "jpg" ? "raw" : "jpg" })),
+  editsLoaded: (paths, epoch) =>
+    set((s) => {
+      if (epoch !== s.epoch) return {};
+      const found = editedLeads(s.entries, new Set(paths));
+      const preferredMember = { ...found, ...s.preferredMember };
+      return Object.keys(preferredMember).length === Object.keys(s.preferredMember).length
+        ? {}
+        : withSelectionHeld(s, { preferredMember });
+    }),
 
   preferMember: (path) =>
     set((s) => {

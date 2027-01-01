@@ -11,7 +11,9 @@ export function ImageCaption({ entry }: { entry: FileEntry }) {
   const meta = useAppStore((s) => s.meta[entry.path]);
   // Guarded by path: the session lags navigation, and a stale one would caption this frame with the previous frame's reading.
   const asShot = useDevelopStore((s) =>
-    s.session?.path === entry.path ? s.session.info.asShot : null,
+    s.session?.path === entry.path && s.session.info.rendering === "sceneReferred"
+      ? s.session.info.asShot
+      : null,
   );
   const [showing, setShowing] = useState(true);
 

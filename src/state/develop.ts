@@ -9,6 +9,7 @@ import type {
   Overlay,
   Preset,
   RegionArg,
+  WhiteBalance,
 } from "../ipc";
 import {
   ASPECT_CHOICES,
@@ -58,6 +59,11 @@ export interface Warm {
   frame: DevelopFrame | null;
   /** The loupe at the sharpest point, when one was developed. */
   loupe: { at: { x: number; y: number }; frame: DevelopFrame; region: RegionArg } | null;
+}
+
+export interface Copied {
+  settings: DevelopSettings;
+  info: DevelopState;
 }
 
 interface DevelopStore {
@@ -118,13 +124,20 @@ interface DevelopStore {
   setPicking: (picking: boolean) => void;
   /** Set the white balance from a point in the image (normalised coords). */
   pickWhiteBalanceAt: (x: number, y: number) => Promise<void>;
+  /** Set the white balance from the whole picture. */
+  autoWhiteBalance: () => Promise<void>;
+  /** Back to the camera's own reading. */
+  asShotWhiteBalance: () => void;
   /** Sets every tone and colour slider to a preset, leaving the white balance alone. */
   applyPreset: (id: string) => void;
 
-  /** Copied settings awaiting paste — tone and colour only; white balance describes the light and never travels. */
-  copied: DevelopSettings | null;
+  /** Copied settings awaiting paste, with the file they came from: its pixels decide what can travel. */
+  copied: Copied | null;
   copySettings: () => void;
-  pasteSettings: () => void;
+  /** Applies them to every path; the open photograph moves at once, the rest are saved behind it. */
+  pasteSettings: (paths: string[]) => Promise<void>;
+  /** Photographs a paste is still working through. */
+  pasting: { done: number; total: number } | null;
 
   /** Show the image as it opened; a toggle so it survives letting go of the mouse. */
   comparing: boolean;
@@ -166,8 +179,7 @@ export function needsDevelopedFrame(session: Session | null): boolean {
 export function isNeutral(session: Session): boolean {
   const { settings, info } = session;
   return (
-    settings.whiteBalance.temperature === info.asShot.temperature &&
-    settings.whiteBalance.tint === info.asShot.tint &&
+    sameBalance(settings.whiteBalance, info.asShot) &&
     PARAM_KEYS.every((key) => settings.params[key] === 0) &&
     !isCropped(settings.crop)
   );
@@ -177,8 +189,7 @@ export function isNeutral(session: Session): boolean {
 export function isAtOpening(session: Session): boolean {
   const { settings, info } = session;
   return (
-    settings.whiteBalance.temperature === info.settings.whiteBalance.temperature &&
-    settings.whiteBalance.tint === info.settings.whiteBalance.tint &&
+    sameBalance(settings.whiteBalance, info.settings.whiteBalance) &&
     PARAM_KEYS.every((key) => settings.params[key] === info.settings.params[key]) &&
     (settings.look ?? "flat") === (info.settings.look ?? "flat")
   );
@@ -200,17 +211,28 @@ function presetOfParams(params: DevelopParams, presets: Preset[]): Preset | null
   return presets.find((p) => PARAM_KEYS.every((key) => p.params[key] === params[key])) ?? null;
 }
 
-/** Params, basis and look travel; the white balance stays — it describes the light this frame was shot in. */
+export function sameBalance(a: WhiteBalance, b: WhiteBalance): boolean {
+  return a.temperature === b.temperature && a.tint === b.tint;
+}
+
+/**
+ * Sliders always travel. Look and white balance only between files of one kind: a kelvin on a finished
+ * JPEG is not a kelvin on a raw. A balance left as shot is not a setting, so the target keeps its own.
+ */
 export function pastedSettings(
   target: DevelopSettings,
-  copied: DevelopSettings,
+  rendering: DevelopState["rendering"],
+  { settings, info }: Copied,
 ): DevelopSettings {
-  // On an image the look cannot apply to, the backend ignores it.
+  if (rendering !== info.rendering) return { ...target, params: settings.params };
   return {
     ...target,
-    params: copied.params,
-    basis: copied.basis,
-    look: copied.look ?? "flat",
+    params: settings.params,
+    basis: settings.basis,
+    look: settings.look ?? "flat",
+    whiteBalance: sameBalance(settings.whiteBalance, info.asShot)
+      ? target.whiteBalance
+      : settings.whiteBalance,
   };
 }
 
@@ -598,13 +620,62 @@ export const useDevelopStore = create<DevelopStore>((set, get) => {
 
     copySettings: () => {
       const session = get().session;
-      if (session) set({ copied: session.settings });
+      if (session) set({ copied: { settings: session.settings, info: session.info } });
     },
 
-    pasteSettings: () => {
-      const { session, copied } = get();
-      if (!session || !copied) return;
-      change(pastedSettings(session.settings, copied));
+    pasting: null,
+    pasteSettings: async (paths) => {
+      const { copied, pasting } = get();
+      if (!copied || pasting) return;
+      const pasteLive = (path: string): boolean => {
+        const now = get().session;
+        if (now?.path !== path) return false;
+        change(pastedSettings(now.settings, now.info.rendering, copied));
+        return true;
+      };
+      const rest = paths.filter((path) => !pasteLive(path));
+      if (rest.length === 0) return;
+      let failed = 0;
+      set({ pasting: { done: 0, total: rest.length } });
+      // One at a time: each may decode a raw, and the photograph on screen comes first.
+      for (const [i, path] of rest.entries()) {
+        try {
+          if (!pasteLive(path)) {
+            const info = await api.developState(path);
+            await api.developSave(path, pastedSettings(info.settings, info.rendering, copied));
+            // An open begun before the save holds the old settings: let it land, then correct it.
+            await loading.get(path)?.catch(() => {});
+            const warm = { ...get().warm };
+            Reflect.deleteProperty(warm, path);
+            set({ warm });
+            pasteLive(path);
+          }
+        } catch {
+          failed += 1;
+        }
+        set({ pasting: { done: i + 1, total: rest.length } });
+      }
+      const now = get().session;
+      set({
+        pasting: null,
+        ...(failed > 0 && now
+          ? { session: { ...now, error: `could not paste onto ${failed} of ${paths.length} photographs` } }
+          : {}),
+      });
+    },
+
+    autoWhiteBalance: async () => {
+      const session = get().session;
+      if (!session) return;
+      const balance = await api.developAutoWhiteBalance(session.path);
+      const now = get().session;
+      if (!now || now.path !== session.path) return;
+      change({ ...now.settings, whiteBalance: balance });
+    },
+
+    asShotWhiteBalance: () => {
+      const session = get().session;
+      if (session) change({ ...session.settings, whiteBalance: session.info.asShot });
     },
 
     toggleComparing: () => {

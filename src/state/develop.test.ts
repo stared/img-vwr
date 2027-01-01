@@ -52,6 +52,8 @@ function session(over: Partial<Session> = {}, info: Partial<DevelopState> = {}):
       height: 4032,
       asShot,
       settings: neutralSettings,
+      rendering: "sceneReferred",
+      balanceMode: null,
       edited: false,
       needsRender: false,
       ...info,
@@ -300,28 +302,37 @@ describe("the slider list", () => {
 });
 
 describe("pastedSettings", () => {
-  const copied = {
+  const settings = {
     ...neutralSettings,
-    whiteBalance: { temperature: 7800, tint: 12 },
+    whiteBalance: { temperature: 2750, tint: 3 },
     params: { ...neutralSettings.params, exposure: 1.4, contrast: 36 },
     basis: "nikon",
+    look: "nikon",
   };
+  const copied = { settings, info: session().info };
   const target = {
     ...neutralSettings,
     whiteBalance: { temperature: 4200, tint: -6 },
-    params: neutralSettings.params,
-    basis: "flat",
+    basis: "camera",
+    look: "camera",
   };
 
-  it("carries the look, and the basis it is a variation of", () => {
-    const pasted = pastedSettings(target, copied);
-    expect(pasted.params).toEqual(copied.params);
+  it("carries the look, the basis it is a variation of, and the balance that was set", () => {
+    const pasted = pastedSettings(target, "sceneReferred", copied);
+    expect(pasted.params).toEqual(settings.params);
     expect(pasted.basis).toBe("nikon");
+    expect(pasted.look).toBe("nikon");
+    expect(pasted.whiteBalance).toEqual(settings.whiteBalance);
   });
 
-  it("leaves the white balance where it was", () => {
-    // The copied reading describes the other frame's light.
-    expect(pastedSettings(target, copied).whiteBalance).toEqual(target.whiteBalance);
+  it("leaves the target its own balance when the source was never changed from as shot", () => {
+    const untouched = { ...copied, settings: { ...settings, whiteBalance: asShot } };
+    expect(pastedSettings(target, "sceneReferred", untouched).whiteBalance).toEqual(target.whiteBalance);
+  });
+
+  it("carries only the sliders between a finished JPEG and a raw", () => {
+    const jpeg = { settings, info: session({}, { rendering: "alreadyRendered" }).info };
+    expect(pastedSettings(target, "sceneReferred", jpeg)).toEqual({ ...target, params: settings.params });
   });
 });
 
@@ -470,6 +481,36 @@ describe("Darkroom navigation", () => {
     expect(state().cropping).toBe(false);
     expect(state().session?.settings.crop).toEqual(FULL_CROP);
     expect(native.developRender).toHaveBeenCalledTimes(2);
+  });
+
+  it("pastes onto the open photograph at once and saves the rest of the selection", async () => {
+    state().open("photo");
+    await tick(200);
+    state().setTemperature(2750);
+    state().copySettings();
+    native.developSave.mockClear();
+    const pasted = state().pasteSettings(["photo", "second", "third"]);
+    await tick();
+    await pasted;
+    expect(native.developSave.mock.calls.map(([path]) => path)).toEqual(["photo", "second", "third"]);
+    for (const [, saved] of native.developSave.mock.calls) {
+      expect(saved.whiteBalance.temperature).toBe(2750);
+    }
+    expect(state().pasting).toBeNull();
+  });
+
+  it("drops a neighbour developed before the paste, so it is not shown with its old settings", async () => {
+    state().open("photo");
+    await tick(200);
+    state().prefetch(["second"]);
+    await tick();
+    expect(state().warm.second).toBeDefined();
+    state().setTemperature(2750);
+    state().copySettings();
+    const pasted = state().pasteSettings(["second"]);
+    await tick();
+    await pasted;
+    expect(state().warm.second).toBeUndefined();
   });
 
   it("finishes a crop even if the whole-frame render is still running", async () => {

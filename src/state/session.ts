@@ -2,7 +2,6 @@ import { CAPTION_CYCLE, useDevelopStore, type CaptionMode } from "./develop";
 import { getSort } from "../registry/sorts";
 import { getView } from "../registry/views";
 import { defaultQuery, type Filter, type Query, type Sort } from "./query";
-import type { StackLead } from "./stacks";
 import {
   useAppStore,
   type GalleryLayout,
@@ -18,7 +17,6 @@ interface SavedSession {
   galleryLayout: GalleryLayout;
   query: Query;
   stacking: boolean;
-  stackLead: StackLead;
   gridColumns: number;
   inspectorVisible: boolean;
   sidebarVisible: boolean;
@@ -48,7 +46,6 @@ function snapshot(): SavedSession {
     // A parameterized sort (e.g. closest-to) reads a run that died with the window; restoring it would sort by nothing.
     query: getSort(s.query.sort.key)?.param ? { ...s.query, sort: defaultQuery.sort } : s.query,
     stacking: s.stacking,
-    stackLead: s.stackLead,
     gridColumns: s.gridColumns,
     inspectorVisible: s.inspectorVisible,
     sidebarVisible: s.sidebarVisible,
@@ -164,7 +161,6 @@ export function restoreSession(): boolean {
     galleryLayout: isString(o.galleryLayout) && getView(o.galleryLayout) !== undefined ? o.galleryLayout : app.galleryLayout,
     query: readQuery(o.query),
     stacking: isBool(o.stacking) ? o.stacking : app.stacking,
-    stackLead: oneOf(o.stackLead, ["jpg", "raw"] as const) ? o.stackLead : app.stackLead,
     gridColumns: isNum(o.gridColumns) ? o.gridColumns : app.gridColumns,
     inspectorVisible: isBool(o.inspectorVisible) ? o.inspectorVisible : app.inspectorVisible,
     filmstripVisible: isBool(o.filmstripVisible) ? o.filmstripVisible : app.filmstripVisible,

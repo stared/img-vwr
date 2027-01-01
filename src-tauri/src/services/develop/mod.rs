@@ -33,6 +33,10 @@ pub struct DevelopState {
     pub width: u32,
     pub height: u32,
     pub as_shot: WhiteBalance,
+    /// Only scene-referred pixels have a camera reading; a finished picture's `as_shot` is a placeholder.
+    pub rendering: imgvwr_core::Rendering,
+    /// The camera's white balance setting, where the file records one.
+    pub balance_mode: Option<String>,
     pub settings: DevelopSettings,
     pub edited: bool,
     /// True when the webview cannot display this file itself.
@@ -239,6 +243,13 @@ impl DevelopService {
             width,
             height,
             as_shot,
+            rendering: entry.scene.rendering(),
+            balance_mode: match entry.scene.rendering() {
+                imgvwr_core::Rendering::SceneReferred => {
+                    imgvwr_core::read_white_balance_mode(Path::new(path))
+                }
+                imgvwr_core::Rendering::AlreadyRendered => None,
+            },
             edited: stored.is_some(),
             settings,
             needs_render: imgvwr_raw::is_raw_extension(&ext) || matches!(ext.as_str(), "heic" | "heif"),
@@ -388,6 +399,11 @@ impl DevelopService {
             .scene
             .neutral_at(fx, fy, settings.white_balance)
             .map_err(|e| e.to_string())
+    }
+
+    pub fn auto_white_balance(&self, path: &str) -> Result<WhiteBalance, String> {
+        let entry = self.scene_for(path).map_err(|e| e.to_string())?;
+        imgvwr_core::neutral_automatic(entry.scene.as_ref()).map_err(|e| e.to_string())
     }
 
     /// Cloned rather than removed: the webview may re-request a URL.

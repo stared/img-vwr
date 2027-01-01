@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { fileUrl, type PersonCluster } from "../../ipc";
 import { selectClause } from "../../state/query";
 import { isMovie } from "../../state/media";
-import { isRawEntry } from "../../state/stacks";
+import { isRawEntry, siblingsOf } from "../../state/stacks";
 import { showsSidebar, useAppStore, useSelectedEntry } from "../../state/store";
 import { personLabel } from "./PeoplePanel";
 import { decodePick, encodePick, qualified, ROLES, withPersonToggled } from "./pick";
@@ -13,7 +13,13 @@ import { usePeopleStore } from "./store";
 
 export function PhotoPeople() {
   const entry = useSelectedEntry();
-  return entry && <div key={entry.path} className="photo-people"><Names path={entry.path} /></div>;
+  const entries = useAppStore((s) => s.entries);
+  if (!entry) return null;
+  // Faces are only looked for in finished files; a raw's are those of the JPEG beside it.
+  const scanned = isRawEntry(entry)
+    ? siblingsOf(entries, entry).find((e) => !isRawEntry(e)) ?? entry
+    : entry;
+  return <div key={entry.path} className="photo-people"><Names path={scanned.path} /></div>;
 }
 
 function Names({ path }: { path: string }) {

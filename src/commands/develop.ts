@@ -1,7 +1,8 @@
 import { isMovie } from "../state/media";
 import { registerCommand, type CommandContext } from "../registry/commands";
 import { useDevelopStore } from "../state/develop";
-import { showsInspector, useAppStore } from "../state/store";
+import { isLocal } from "../ipc";
+import { chosenEntries, showsInspector, useAppStore } from "../state/store";
 
 function hasSession(): boolean {
   return useDevelopStore.getState().session !== null;
@@ -107,8 +108,11 @@ export function registerDevelopCommands(): void {
     keywords: ["clipboard", "settings", "sync", "apply"],
     menus: [{ menu: "image", section: "develop", submenu: null, label: "Paste Develop Settings" }],
     when: () => hasSession() && useDevelopStore.getState().copied !== null,
-    run: () => {
-      useDevelopStore.getState().pasteSettings();
+    run: async (ctx: CommandContext) => {
+      const paths = chosenEntries(ctx.store.getState())
+        .map((e) => e.path)
+        .filter((path) => isLocal(path) && !isMovie(path));
+      await useDevelopStore.getState().pasteSettings(paths);
     },
   });
 
@@ -133,6 +137,18 @@ export function registerDevelopCommands(): void {
     when: hasSession,
     run: async () => {
       await useDevelopStore.getState().autoTone();
+    },
+  });
+
+  registerCommand({
+    id: "develop.autoWhiteBalance",
+    title: "Auto White Balance",
+    input: null,
+    keywords: ["auto", "colour", "color", "temperature", "neutral", "cast"],
+    menus: [{ menu: "image", section: "develop", submenu: null, label: "Auto White Balance" }],
+    when: () => useDevelopStore.getState().session?.info.rendering === "sceneReferred",
+    run: async () => {
+      await useDevelopStore.getState().autoWhiteBalance();
     },
   });
 

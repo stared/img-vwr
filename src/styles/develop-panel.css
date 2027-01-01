@@ -109,6 +109,19 @@
   font: inherit;
 }
 
+.develop-balance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 8px 4px;
+}
+
+.develop-panel .develop-balance .develop-toggle {
+  flex: 1 0 auto;
+  margin: 0;
+  white-space: nowrap;
+}
+
 .crop-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

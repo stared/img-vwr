@@ -3,6 +3,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import type { FileEntry } from "../ipc";
 import type { ChannelMaps } from "../registry/channels";
 import { applyQuery, channelsRead, type Query } from "./query";
+import { isMac } from "../platform";
 import { collapseStacks, type StackLead } from "./stacks";
 import { stacksCollapse, type VisibleInputs } from "./selection";
 import { useAppStore, type AppState } from "./store";
@@ -14,6 +15,9 @@ export function leadPath(state: VisibleInputs): string | undefined {
     : visibleOf(state, state.query)[state.selectedIndex]?.path;
 }
 
+/** The raw is what colour can be edited on, wherever this app can develop it. */
+const STACK_LEAD: StackLead = isMac ? "raw" : "jpg";
+
 /* All consumers share one memoized filter+sort result, held by input identity; one slot suffices since every consumer reads the same store state. */
 let visibleCache: {
   entries: FileEntry[];
@@ -21,7 +25,6 @@ let visibleCache: {
   /** The maps of the channels the query reads, in `channelsRead` order. */
   maps: readonly unknown[];
   stacking: boolean;
-  lead: StackLead;
   preferred: Record<string, string>;
   result: FileEntry[];
 } | null = null;
@@ -30,7 +33,7 @@ let visibleCache: {
 export function visibleOf(
   state: Pick<
     AppState,
-    "entries" | "stacking" | "stackLead" | "preferredMember" | "viewMode" | "galleryLayout"
+    "entries" | "stacking" | "preferredMember" | "viewMode" | "galleryLayout"
   >,
   query: Query,
 ): FileEntry[] {
@@ -46,7 +49,6 @@ export function visibleOf(
     c.maps.length === maps.length &&
     c.maps.every((m, i) => m === maps[i]) &&
     c.stacking === stacking &&
-    c.lead === state.stackLead &&
     c.preferred === state.preferredMember
   ) {
     return c.result;
@@ -54,13 +56,12 @@ export function visibleOf(
   const byChannel: ChannelMaps = new Map(channels.map((ch, i) => [ch, maps[i] ?? {}]));
   const filtered = applyQuery(state.entries, query, byChannel);
   // Stacking collapses what the query already decided, so a filter matching one member of a pair still shows it.
-  const result = stacking ? collapseStacks(filtered, state.preferredMember, state.stackLead) : filtered;
+  const result = stacking ? collapseStacks(filtered, state.preferredMember, STACK_LEAD) : filtered;
   visibleCache = {
     entries: state.entries,
     query,
     maps,
     stacking,
-    lead: state.stackLead,
     preferred: state.preferredMember,
     result,
   };
